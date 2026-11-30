@@ -1,7 +1,7 @@
-id = "appleskin"
-name = "AppleSkin"
-version = "0.1.0"
-description = "AppleSkin for Horizon: saturation, exhaustion, held-food preview, estimated health and food values in tooltips."
+id = "appleskin_plus"
+name = "AppleSkin +"
+version = "1.1.0"
+description = "A Horizon port of AppleSkin: saturation, exhaustion, a preview of the held food and estimated health on the HUD, plus food values in tooltips."
 authors = ["Xileon-exe"]
 license = "Unlicense"
 license_url = "https://unlicense.org/"
@@ -13,5 +13,5 @@ side = "client"
 capabilities = ["registries"]
 
 [wasm]
-sha512 = "3650003fa66490b1a439cf468fde2d1cb6bd005053e18bffd708bd45156f8112934dbb60c72bfbdae37bc51d22acea117b92f2a6ee77c71a7c555b8afd56c9c3"
+sha512 = "c68997f968142832e821b4c08335e99e4ffa2736a4c1b987215ff9f68f619a2accc7609e8d367a3d4a0bee3cd5839673798a8243bb20c9356fd66b85d723b7db"
 toolchain = "1.99.1 58cf8f9c35b355199727627d07ae34a4e2846d67"
