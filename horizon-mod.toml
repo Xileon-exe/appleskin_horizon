@@ -11,7 +11,8 @@ issues = "https://github.com/Xileon-exe/appleskin_horizon/issues"
 api = "0.2"
 side = "client"
 capabilities = ["registries"]
+namespaces = ["appleskin"]
 
 [wasm]
-sha512 = "c68997f968142832e821b4c08335e99e4ffa2736a4c1b987215ff9f68f619a2accc7609e8d367a3d4a0bee3cd5839673798a8243bb20c9356fd66b85d723b7db"
+sha512 = "1b7f672ac636e550a21731f6206303e176009b478c89ce186b55f8665540af2a4319d2774e6369a9709a8aa64dd7468caee4497a8a4202da3d363e4d88f7ede2"
 toolchain = "1.99.1 58cf8f9c35b355199727627d07ae34a4e2846d67"
