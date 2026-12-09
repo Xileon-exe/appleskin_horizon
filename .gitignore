@@ -2,3 +2,4 @@ target/
 .horizon/
 Cargo.lock.bak
 *.hmod
+mod.wasm
