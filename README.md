@@ -4,10 +4,10 @@ AppleSkin + is the complete [AppleSkin](https://github.com/squeek502/AppleSkin) 
 [Horizon](https://github.com/horizon-rust/horizon): the food numbers vanilla keeps hidden, drawn on
 the HUD and in tooltips. It is a client-side WebAssembly mod (`.hmod`).
 
-- Published version: **1.1.0**
-- Release: <https://github.com/Xileon-exe/appleskin_horizon/releases/tag/v1.1.0>
-- File: `appleskin_plus.hmod` (2 977 073 bytes, sha256
-  `e7b1b28da5f2fe8f09960ae85cbbc22593550fc5e75dc0f97531c7cc1f727705`)
+- Published version: **1.1.1**
+- Release: <https://github.com/Xileon-exe/appleskin_horizon/releases/tag/v1.1.1>
+- File: `appleskin_plus.hmod` (3 159 443 bytes, sha256
+  `10c192b3193547818495cf2ee221e201c75498e3b2e4298217ec9efd09bb1f42`)
 
 ## What it does
 
@@ -29,8 +29,8 @@ hand or what it will do for your health. This port follows AppleSkin's own logic
 
 Install it from the launcher's **Mods** page, or put the file into Horizon's mods folder by hand:
 
-1. Download [`appleskin_plus.hmod`](https://github.com/Xileon-exe/appleskin_horizon/releases/download/v1.1.0/appleskin_plus.hmod)
-   from the [v1.1.0 release](https://github.com/Xileon-exe/appleskin_horizon/releases/tag/v1.1.0).
+1. Download [`appleskin_plus.hmod`](https://github.com/Xileon-exe/appleskin_horizon/releases/download/v1.1.1/appleskin_plus.hmod)
+   from the [v1.1.1 release](https://github.com/Xileon-exe/appleskin_horizon/releases/tag/v1.1.1).
 2. Put it into Horizon's mods folder. On Windows that is `%APPDATA%\horizon\horizon-mods\`.
 3. Start Horizon and enable **AppleSkin +** in **Options > Mods**.
 4. Join a world or a server. Nothing needs to be installed on the server.
@@ -56,9 +56,10 @@ All ten settings of the original, with its names and defaults, on the mod's page
 | Show food values in Debug Screen | on | The F3 entry. |
 | Max alpha of flashing HUD icons | 0.65 | How visible the flashing icons get, 0.0 to 1.0. |
 
-The labels and their tooltips ship in twenty-two languages: Czech, German, English, seven Spanish
-variants, French, Armenian, Japanese, Korean, Polish, Brazilian Portuguese, Russian, Turkish,
-Ukrainian, Vietnamese, Simplified Chinese and Traditional Chinese.
+The labels and their tooltips ship in twenty-five languages: Czech, German, English (United Kingdom
+and Minecraft's upside-down variant), seven Spanish variants, French, Armenian, Italian, Japanese,
+Korean, Polish, Brazilian Portuguese, Russian, Turkish, Ukrainian, Vietnamese, Simplified Chinese and
+Traditional Chinese.
 
 ## Multiplayer and known limits
 
@@ -72,7 +73,7 @@ Ukrainian, Vietnamese, Simplified Chinese and Traditional Chinese.
 
 ## Compared with the other AppleSkin ports
 
-| | **AppleSkin + 1.1.0** (this port) | AppleSkin (Horizon) `appleskin_hzn` 0.2.1 | appleskin-horizon 0.2.0 |
+| | **AppleSkin + 1.1.1** (this port) | AppleSkin (Horizon) `appleskin_hzn` 0.2.1 | appleskin-horizon 0.2.0 |
 | --- | --- | --- | --- |
 | Package | WebAssembly `.hmod`, installed by the launcher, no native-code approval | native mod, built by the launcher, native-code approval | native mod, native-code approval and a Build step |
 | Saturation on the hunger bar | yes | yes | yes |
@@ -82,7 +83,7 @@ Ukrainian, Vietnamese, Simplified Chinese and Traditional Chinese.
 | Food values in tooltips | yes, always or with SHIFT | yes (`Hunger +N`, `Saturation +N.N`) | no |
 | F3 entry | yes | no | no |
 | Settings | the original's ten, each with a tooltip | three | four |
-| Languages | 22 | English labels | 2 (English, Russian) |
+| Languages | 25 | English labels | 2 (English, Russian) |
 | Licence | The Unlicense | MIT | MIT |
 
 The three ports are independent. `appleskin_hzn` is a native Rust implementation by Jorungandr;

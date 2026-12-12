@@ -1,0 +1,22 @@
+{
+  "appleskin.setting.show_food_values_in_tooltip": "dᴉʇlooʇ uᴉ sǝnlɐʌ pooɟ ʍoɥS",
+  "appleskin.setting.show_food_values_in_tooltip.tooltip": "⊥ℲIHS ƃuᴉploɥ ǝlᴉɥʍ dᴉʇlooʇ sʇᴉ uᴉ pooɟ ɟo sǝnlɐʌ uoᴉʇɐɹnʇɐs puɐ ɹǝƃunɥ ǝɥʇ sʍoɥs 'ǝnɹʇ ɟI",
+  "appleskin.setting.show_food_values_in_tooltip_always": "dᴉʇlooʇ uᴉ sǝnlɐʌ pooɟ ʍoɥs sʎɐʍl∀",
+  "appleskin.setting.show_food_values_in_tooltip_always.tooltip": "(⊥ℲIHS ploɥ oʇ ƃuᴉpǝǝu ʇnoɥʇᴉʍ) ʎllɐɔᴉʇɐɯoʇnɐ dᴉʇlooʇ sʇᴉ uᴉ pooɟ ɟo sǝnlɐʌ uoᴉʇɐɹnʇɐs puɐ ɹǝƃunɥ ǝɥʇ sʍoɥs 'ǝnɹʇ ɟI",
+  "appleskin.setting.show_saturation_hud_overlay": "ʎɐlɹǝʌo uoᴉʇɐɹnʇɐs ʍoɥS",
+  "appleskin.setting.show_saturation_hud_overlay.tooltip": "ɹɐq ɹǝƃunɥ ǝɥʇ uo pǝʎɐlɹǝʌo lǝʌǝl uoᴉʇɐɹnʇɐs ʇuǝɹɹnɔ ɹnoʎ sʍoɥs 'ǝnɹʇ ɟI",
+  "appleskin.setting.show_food_values_hud_overlay": "pooɟ plǝɥ ɯoɹɟ pǝɹoʇsǝɹ ɹǝƃunɥ ʍoɥS",
+  "appleskin.setting.show_food_values_hud_overlay.tooltip": "ƃuᴉploɥ ʎlʇuǝɹɹnɔ ǝɹɐ noʎ pooɟ ʎq pǝɹoʇsǝɹ ǝq plnoʍ ʇɐɥʇ (ǝnɹʇ sᴉ ʎɐlɹǝʌOpnHuoᴉʇɐɹnʇɐSʍoɥs ɟᴉ uoᴉʇɐɹnʇɐs puɐ) ɹǝƃunɥ ǝɥʇ sʍoɥs 'ǝnɹʇ ɟI",
+  "appleskin.setting.show_food_values_hud_overlay_when_offhand": "puɐɥ-ɟɟo uᴉ pooɟ ɹoɟ sʎɐlɹǝʌo ʍoɥS",
+  "appleskin.setting.show_food_values_hud_overlay_when_offhand.tooltip": "puɐɥ-ɟɟo ɹnoʎ uᴉ pooɟ ɹoɟ sʎɐlɹǝʌo ɥʇlɐǝɥ/uoᴉʇɐɹnʇɐs/ɹǝƃunɥ ǝɥʇ sǝlqɐuǝ 'ǝnɹʇ ɟI",
+  "appleskin.setting.show_food_exhaustion_hud_underlay": "ʎɐlɹǝpun uoᴉʇsnɐɥxǝ ʍoɥS",
+  "appleskin.setting.show_food_exhaustion_hud_underlay.tooltip": "ɹɐq ɹǝƃunɥ ǝɥʇ puᴉɥǝq ɹɐq ssǝɹƃoɹd ɐ sɐ uoᴉʇsnɐɥxǝ pooɟ ɹnoʎ sʍoɥs 'ǝnɹʇ ɟI",
+  "appleskin.setting.show_food_health_hud_overlay": "ʎɐlɹǝʌo ɥʇlɐǝɥ pǝʇɐɯᴉʇsǝ ʍoɥS",
+  "appleskin.setting.show_food_health_hud_overlay.tooltip": "ɹɐq ɥʇlɐǝɥ ǝɥʇ uo pooɟ ʎq pǝɹoʇsǝɹ ɥʇlɐǝɥ pǝʇɐɯᴉʇsǝ sʍoɥs 'ǝnɹʇ ɟI",
+  "appleskin.setting.show_vanilla_animations_overlay": "ʇɟɐɹɔǝuᴉW ɥɔʇɐɯ oʇ suoɔᴉ ᗡ∩H ǝʇɐɯᴉu∀",
+  "appleskin.setting.show_vanilla_animations_overlay.tooltip": "suoᴉʇɐɯᴉuɐ uoɔᴉ s,ʇɟɐɹɔǝuᴉW ɥɔʇɐɯ oʇ ǝʞɐɥs llᴉʍ ʎɐlɹǝʌo ɹǝƃunɥ/ɥʇlɐǝɥ 'ǝnɹʇ ɟI",
+  "appleskin.setting.show_food_debug_info": "uǝǝɹɔS ƃnqǝᗡ uᴉ sǝnlɐʌ pooɟ ʍoɥS",
+  "appleskin.setting.show_food_debug_info.tooltip": "uǝǝɹɔS ƃnqǝᗡ uᴉ lǝʌǝl uoᴉʇsnɐɥxǝ puɐ 'uoᴉʇɐɹnʇɐs 'ɹǝƃunɥ ɹnoʎ sʍoɥs 'ǝnɹʇ ɟI",
+  "appleskin.setting.max_hud_overlay_flash_alpha": "suoɔᴉ ᗡ∩H ƃuᴉɥsɐlɟ ɟo ɐɥdlɐ xɐW",
+  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "(ʇuǝɹɐdsuɐɹʇ ʎllnɟ = 0˙0 'ǝnbɐdo ʎllnɟ = 0˙Ɩ) ʇuᴉod ǝlqᴉsᴉʌ ʇsoɯ ɹᴉǝɥʇ ʇɐ suoɔᴉ ƃuᴉɥsɐlɟ ǝɥʇ ɟo ǝnlɐʌ ɐɥdl∀"
+}

@@ -1,0 +1,22 @@
+{
+  "appleskin.setting.show_food_values_in_tooltip": "Mostra i valori del cibo nella descrizione",
+  "appleskin.setting.show_food_values_in_tooltip.tooltip": "Se attivo, mostra nella descrizione i valori di fame e saturazione del cibo mentre tieni premuto MAIUSC",
+  "appleskin.setting.show_food_values_in_tooltip_always": "Mostra sempre i valori del cibo nella descrizione",
+  "appleskin.setting.show_food_values_in_tooltip_always.tooltip": "Se attivo, mostra automaticamente nella descrizione i valori di fame e saturazione del cibo (senza tenere premuto MAIUSC)",
+  "appleskin.setting.show_saturation_hud_overlay": "Mostra la saturazione",
+  "appleskin.setting.show_saturation_hud_overlay.tooltip": "Se attivo, mostra il tuo livello di saturazione attuale sopra la barra della fame",
+  "appleskin.setting.show_food_values_hud_overlay": "Mostra la fame recuperata dal cibo impugnato",
+  "appleskin.setting.show_food_values_hud_overlay.tooltip": "Se attivo, mostra la fame (e la saturazione, se \"Mostra la saturazione\" è attivo) che il cibo che stai impugnando ti restituirebbe",
+  "appleskin.setting.show_food_values_hud_overlay_when_offhand": "Mostra le sovrapposizioni per il cibo nella mano secondaria",
+  "appleskin.setting.show_food_values_hud_overlay_when_offhand.tooltip": "Se attivo, abilita le sovrapposizioni di fame, saturazione e salute per il cibo nella mano secondaria",
+  "appleskin.setting.show_food_exhaustion_hud_underlay": "Mostra l'esaurimento",
+  "appleskin.setting.show_food_exhaustion_hud_underlay.tooltip": "Se attivo, mostra il tuo esaurimento del cibo come barra di avanzamento dietro la barra della fame",
+  "appleskin.setting.show_food_health_hud_overlay": "Mostra la salute stimata",
+  "appleskin.setting.show_food_health_hud_overlay.tooltip": "Se attivo, mostra sulla barra della salute la salute stimata che il cibo impugnato ti restituirebbe",
+  "appleskin.setting.show_vanilla_animations_overlay": "Anima le icone dell'HUD come in Minecraft",
+  "appleskin.setting.show_vanilla_animations_overlay.tooltip": "Se attivo, le sovrapposizioni di salute e fame oscillano come le icone di Minecraft",
+  "appleskin.setting.show_food_debug_info": "Mostra i valori del cibo nella schermata di debug",
+  "appleskin.setting.show_food_debug_info.tooltip": "Se attivo, mostra fame, saturazione ed esaurimento nella schermata di debug",
+  "appleskin.setting.max_hud_overlay_flash_alpha": "Opacità massima delle icone lampeggianti dell'HUD",
+  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Valore di alfa delle icone lampeggianti nel punto in cui sono più visibili (1.0 = completamente opaco, 0.0 = completamente trasparente)"
+}
