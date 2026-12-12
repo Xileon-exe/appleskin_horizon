@@ -8,6 +8,9 @@ the HUD and in tooltips. It is a client-side WebAssembly mod (`.hmod`).
 - Release: <https://github.com/Xileon-exe/appleskin_horizon/releases/tag/v1.1.1>
 - File: `appleskin_plus.hmod` (3 159 443 bytes, sha256
   `10c192b3193547818495cf2ee221e201c75498e3b2e4298217ec9efd09bb1f42`)
+- Source tree: **1.1.2**, not released yet. It translates the ten tooltips that were still in
+  English in `cs_cz`, `hy_am`, `ko_kr`, `pl_pl`, `ru_ru`, `tr_tr` and `uk_ua`; the download links
+  above still point at the published 1.1.1.
 
 ## What it does
 
