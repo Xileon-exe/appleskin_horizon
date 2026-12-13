@@ -18,5 +18,7 @@
   "appleskin.setting.show_food_debug_info": "Valores de la comida en la pantalla de depuración",
   "appleskin.setting.show_food_debug_info.tooltip": "Si está activado, muestra los valores de hambre, saturación y agotamiento en la pantalla de depuración",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Transparencia máxima de los íconos parpadeantes",
-  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "La transparencia máxima de los ícnonos parpadeantes (1.0 = completamente opaco; 0.0 = completamente transparente)"
+  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "La transparencia máxima de los ícnonos parpadeantes (1.0 = completamente opaco; 0.0 = completamente transparente)",
+  "appleskin.tooltip.hunger": "Hambre: %s",
+  "appleskin.tooltip.saturation": "Saturación: %s"
 }

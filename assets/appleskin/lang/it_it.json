@@ -18,5 +18,7 @@
   "appleskin.setting.show_food_debug_info": "Mostra i valori del cibo nella schermata di debug",
   "appleskin.setting.show_food_debug_info.tooltip": "Se attivo, mostra fame, saturazione ed esaurimento nella schermata di debug",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Opacità massima delle icone lampeggianti dell'HUD",
-  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Valore di alfa delle icone lampeggianti nel punto in cui sono più visibili (1.0 = completamente opaco, 0.0 = completamente trasparente)"
+  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Valore di alfa delle icone lampeggianti nel punto in cui sono più visibili (1.0 = completamente opaco, 0.0 = completamente trasparente)",
+  "appleskin.tooltip.hunger": "Fame: %s",
+  "appleskin.tooltip.saturation": "Saturazione: %s"
 }

@@ -18,5 +18,7 @@
   "appleskin.setting.show_food_debug_info": "Ցուցադրել սննդի արժեքները վրիպազերծման էկրանում",
   "appleskin.setting.show_food_debug_info.tooltip": "Եթե միացված է, կարգաբերման էկրանում ցույց է տալիս քաղցը, հագեցվածությունը և սպառման մակարդակը",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Մաքսկիմալ անթափանցիկություն ծածկույթի թարթման ժամանակ",
-  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Թարթող պատկերակների ալֆա արժեքն իրենց ամենատեսանելի կետում (1.0 = ամբողջովին անթափանց, 0.0 = ամբողջովին թափանցիկ)"
+  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Թարթող պատկերակների ալֆա արժեքն իրենց ամենատեսանելի կետում (1.0 = ամբողջովին անթափանց, 0.0 = ամբողջովին թափանցիկ)",
+  "appleskin.tooltip.hunger": "Քաղց՝ %s",
+  "appleskin.tooltip.saturation": "Հագեցվածություն՝ %s"
 }

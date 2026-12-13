@@ -18,5 +18,7 @@
   "appleskin.setting.show_food_debug_info": "Mostrar valores de comida na tela de depuração",
   "appleskin.setting.show_food_debug_info.tooltip": "Se ligado, adiciona seus níveis de fome, saturação e exaustão na tela de depuração (F3).",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Alfa máximo dos ícones do HUD piscantes",
-  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Define o quão visíveis os ícones piscantes ficam no pico (1.0 é totalmente visível, 0.0 é completamente transparente)."
+  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Define o quão visíveis os ícones piscantes ficam no pico (1.0 é totalmente visível, 0.0 é completamente transparente).",
+  "appleskin.tooltip.hunger": "Fome: %s",
+  "appleskin.tooltip.saturation": "Saturação: %s"
 }

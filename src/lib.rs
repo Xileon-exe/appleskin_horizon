@@ -7,8 +7,13 @@
 //! - the same values in a food's tooltip, always or with SHIFT held;
 //! - the three values on the F3 screen;
 //! - the server's exhaustion, saturation and rules, sent to each client (vanilla keeps them to
-//!   itself), as AppleSkin does.
+//!   itself), as AppleSkin does;
+//! - a master switch for all of it.
+//!
+//! The maths, layout and state machines with no game type live in `logic.rs`, which has unit tests
+//! (`cargo test`) comparing them with values computed by the original AppleSkin code.
 mod icons_data;
+mod logic;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -25,6 +30,14 @@ use mod_api::{
     VarInt,
 };
 
+use crate::logic::{
+    argb, can_consume, decode_flags, exhaustion_strip_width, fold_exhaustion, health_icon_range,
+    health_increment, hunger_bars, hunger_icon_is_half, hunger_icon_range, is_harmful, needs_send,
+    offsets, regeneration_health, saturation_bars, saturation_cell, saturation_gained,
+    saturation_icon_range, saturation_outline_u, sync_flags, up_to_two_decimals, Flash, Food,
+    HudState, Offsets, Track, ICON, MAX_EXHAUSTION, MAX_FOOD,
+};
+
 // ---------------------------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------------------------
@@ -34,14 +47,8 @@ const PLAYER_HEALTH_LAYER: &str = "minecraft:player_health";
 
 /// Vanilla's rows: icons 9 px wide, the food bar's right edge 91 px right of the screen's middle
 /// and the health bar's left edge 91 px left of it, both rows' top 39 px above the bottom.
-const ICON: f32 = 9.0;
 const HALF_WIDTH: f32 = 91.0;
 const ABOVE_BOTTOM: f32 = 39.0;
-
-const MAX_FOOD: i32 = 20;
-/// `FoodHelper.MAX_EXHAUSTION` and `REGEN_EXHAUSTION_INCREMENT`.
-const MAX_EXHAUSTION: f32 = 4.0;
-const REGEN_EXHAUSTION_INCREMENT: f32 = 6.0;
 
 /// AppleSkin's sheet as a GUI sprite of the mod (`textures/icons.png`, 256x256).
 const SHEET: &str = "appleskin:gui/icons";
@@ -66,6 +73,8 @@ const TIP_FOOD_HALF: &str = "hud/food_half";
 const TIP_FOOD_FULL_HUNGER: &str = "hud/food_full_hunger";
 const TIP_FOOD_HALF_HUNGER: &str = "hud/food_half_hunger";
 
+/// The master switch: with it off, no overlay, tooltip or F3 line is drawn (the estimate keeps running).
+const ENABLE_MOD: &str = "enable_mod";
 /// The settings' keys: AppleSkin's own options (`appleskin.json5`), in snake case.
 const SHOW_FOOD_VALUES_IN_TOOLTIP: &str = "show_food_values_in_tooltip";
 const SHOW_FOOD_VALUES_IN_TOOLTIP_ALWAYS: &str = "show_food_values_in_tooltip_always";
@@ -91,6 +100,7 @@ fn settings() -> Vec<SettingSpec> {
             .tooltip(format!("appleskin.setting.{key}.tooltip"))
     };
     vec![
+        toggle(ENABLE_MOD, true),
         toggle(SHOW_FOOD_VALUES_IN_TOOLTIP, true),
         toggle(SHOW_FOOD_VALUES_IN_TOOLTIP_ALWAYS, true),
         toggle(SHOW_SATURATION_HUD_OVERLAY, true),
@@ -119,9 +129,10 @@ fn is_survival(host: &dyn ClientHost) -> bool {
     })
 }
 
-/// A toggle's value, on when the game cannot say.
+/// A toggle's value, on when the game cannot say; every toggle but the master switch is off while
+/// the master switch is.
 fn on(host: &dyn ClientHost, key: &str) -> bool {
-    host.setting_bool(key).unwrap_or(true)
+    host.setting_bool(key).unwrap_or(true) && (key == ENABLE_MOD || on(host, ENABLE_MOD))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -152,33 +163,13 @@ static SYNC: Mutex<Option<SyncState>> = Mutex::new(None);
 
 /// Server: what each player's client was last told, by uuid.
 static LAST_SENT: Mutex<Option<HashMap<u128, (f32, f32, i32)>>> = Mutex::new(None);
-/// AppleSkin sends the exhaustion again once it moves by this much; the saturation on any change.
-const EXHAUSTION_STEP: f32 = 0.01;
 
 fn sync_state() -> Option<SyncState> {
     SYNC.lock().ok().and_then(|s| *s)
 }
 
-/// On a server without the mod, what the client works out by itself: its count of the exhaustion
-/// (the game's own, which only grows here) kept in a cycle and set back to 0 whenever the game
-/// shows the server just passed a point, and the saturation moved down as the cycle wraps.
-#[derive(Clone, Copy, Default)]
-struct Track {
-    valid: bool,
-    last_count: f32,
-    last_food: i32,
-    last_saturation: f32,
-    exhaustion: f32,
-    saturation: f32,
-}
-static TRACK: Mutex<Track> = Mutex::new(Track {
-    valid: false,
-    last_count: 0.0,
-    last_food: 0,
-    last_saturation: 0.0,
-    exhaustion: 0.0,
-    saturation: 0.0,
-});
+/// On a server without the mod, what the client works out by itself (see `logic::Track`).
+static TRACK: Mutex<Track> = Mutex::new(Track::new());
 
 fn track_state() -> Option<Track> {
     TRACK.lock().ok().map(|t| *t).filter(|t| t.valid)
@@ -186,74 +177,21 @@ fn track_state() -> Option<Track> {
 
 fn forget_track() {
     if let Ok(mut t) = TRACK.lock() {
-        t.valid = false;
+        t.forget();
     }
 }
 
 /// One client tick of the estimate, with the game's own food values of the local player.
 fn track_unsynced(level: i32, saturation: f32, count: f32) {
-    let Ok(mut t) = TRACK.lock() else {
-        return;
-    };
-    if !t.valid {
-        *t = Track {
-            valid: true,
-            last_count: count,
-            last_food: level,
-            last_saturation: saturation,
-            exhaustion: 0.0,
-            saturation,
-        };
-        return;
+    if let Ok(mut t) = TRACK.lock() {
+        t.step(level, saturation, count);
     }
-
-    // What the client counted since the last tick; a smaller count is a fresh one (a respawn).
-    let delta = count - t.last_count;
-    t.last_count = count;
-    if delta > 0.0 {
-        t.exhaustion += delta;
-    }
-
-    // The game sends the food level and the saturation when the level moves or the saturation
-    // reaches 0, and each time the server passed a point with nothing to take from the saturation
-    // that is what moves them: so at that tick the exhaustion is just past 0.
-    let food_dropped = level < t.last_food;
-    let saturation_ran_out = saturation <= 0.0 && t.last_saturation > 0.0 && level == t.last_food;
-    if food_dropped || saturation_ran_out {
-        t.exhaustion = 0.0;
-    } else {
-        while t.exhaustion >= MAX_EXHAUSTION {
-            t.exhaustion -= MAX_EXHAUSTION;
-            t.saturation = (t.saturation - 1.0).max(0.0);
-        }
-    }
-
-    // A saturation the game sent is exact.
-    if saturation != t.last_saturation || level != t.last_food {
-        t.saturation = saturation;
-    }
-    t.last_food = level;
-    t.last_saturation = saturation;
 }
 
 // ---------------------------------------------------------------------------------------------
 // The HUD's state, read from the game each frame
 // ---------------------------------------------------------------------------------------------
 
-/// What `health_hud` says about the health rows: AppleSkin hooks the HUD's own draw calls and
-/// reads the same values.
-#[derive(Clone, Copy, Default)]
-struct HudState {
-    tick: i32,
-    health: f32,
-    max_health: f32,
-    absorption: f32,
-    hardcore: bool,
-    regeneration: bool,
-    /// The health bar is poisoned or withered.
-    harmed: bool,
-    vehicle_hearts: i32,
-}
 static HUD: Mutex<Option<HudState>> = Mutex::new(None);
 
 fn hud_state() -> HudState {
@@ -264,35 +202,18 @@ fn hud_state() -> HudState {
     })
 }
 
-/// AppleSkin's flash: a wave stepped each client tick, 0 to 1, scaled by the setting.
-struct Flash {
-    unclamped: f32,
-    direction: f32,
-    alpha: f32,
-}
-static FLASH: Mutex<Flash> = Mutex::new(Flash {
-    unclamped: 0.0,
-    direction: 1.0,
-    alpha: 0.0,
-});
+/// AppleSkin's flash (see `logic::Flash`).
+static FLASH: Mutex<Flash> = Mutex::new(Flash::new());
 
 fn tick_flash(max_alpha: f32) {
     if let Ok(mut f) = FLASH.lock() {
-        f.unclamped += f.direction * 0.125;
-        if f.unclamped >= 1.5 {
-            f.direction = -1.0;
-        } else if f.unclamped <= -0.5 {
-            f.direction = 1.0;
-        }
-        f.alpha = f.unclamped.clamp(0.0, 1.0) * max_alpha.clamp(0.0, 1.0);
+        f.tick(max_alpha);
     }
 }
 
 fn reset_flash() {
     if let Ok(mut f) = FLASH.lock() {
-        f.unclamped = 0.0;
-        f.alpha = 0.0;
-        f.direction = 1.0;
+        f.reset();
     }
 }
 
@@ -313,19 +234,6 @@ static IN_WORLD: AtomicBool = AtomicBool::new(false);
 // ---------------------------------------------------------------------------------------------
 // Food values
 // ---------------------------------------------------------------------------------------------
-
-/// What a food item gives when eaten (`FoodProperties` and the effects of its `Consumable`).
-#[derive(Clone, Copy)]
-struct Food {
-    nutrition: i32,
-    saturation: f32,
-    /// Can be eaten with a full bar (a golden apple).
-    always: bool,
-    /// Has a harmful effect: AppleSkin draws it with the hunger icons (`FoodHelper.isRotten`).
-    rotten: bool,
-    /// Health its Regeneration effect gives (`getEstimatedHealthIncrement`'s second part).
-    regeneration: f32,
-}
 
 /// A number tag as an `f64`, whatever width the item report gave it.
 fn number(tag: &Tag) -> Option<f64> {
@@ -354,32 +262,6 @@ fn elements(tag: &Tag) -> &[Tag] {
     }
 }
 
-/// The effects `MobEffectCategory.HARMFUL` holds.
-fn is_harmful(effect: &str) -> bool {
-    matches!(
-        effect.strip_prefix("minecraft:").unwrap_or(effect),
-        "slowness"
-            | "mining_fatigue"
-            | "instant_damage"
-            | "nausea"
-            | "blindness"
-            | "hunger"
-            | "weakness"
-            | "poison"
-            | "wither"
-            | "levitation"
-            | "unluck"
-            | "bad_luck"
-            | "darkness"
-            | "wind_charged"
-            | "weaving"
-            | "oozing"
-            | "infested"
-            | "raid_omen"
-            | "trial_omen"
-    )
-}
-
 /// The food values of `stack`, None when it is not food. The components are the stack's own
 /// (`ItemResource::value`: its override, else the item's default, none where it was removed), so
 /// food a data pack or another mod changed reads as the player sees it.
@@ -405,18 +287,20 @@ fn food_of(host: &dyn ClientHost, stack: &ItemStack) -> Option<Food> {
                 let Some(effects) = consume_effect.get("effects") else {
                     continue;
                 };
+                // The original adds the Regeneration of each consume effect once.
+                let mut regeneration_counted = false;
                 for effect in elements(effects) {
                     let Some(id) = effect.get("id").and_then(string) else {
                         continue;
                     };
                     rotten |= is_harmful(&id);
                     if id.strip_prefix("minecraft:").unwrap_or(&id) == "regeneration"
-                        && regeneration == 0.0
+                        && !regeneration_counted
                     {
                         let amplifier = effect.get("amplifier").and_then(number).unwrap_or(0.0) as u32;
                         let duration = effect.get("duration").and_then(number).unwrap_or(0.0);
-                        let interval = (50_u32 >> amplifier.min(31)).max(1) as f64;
-                        regeneration = (duration / interval).floor() as f32;
+                        regeneration += regeneration_health(duration, amplifier);
+                        regeneration_counted = true;
                     }
                 }
             }
@@ -439,11 +323,6 @@ fn hand_food(host: &dyn ClientHost, hand: Hand) -> Option<Food> {
     food_of(host, &stack)
 }
 
-/// `FoodHelper.canConsume`: `Player.canEat`.
-fn can_consume(level: i32, food: &Food) -> bool {
-    food.always || level < MAX_FOOD
-}
-
 /// `HeldFoodCache.query`: the main hand's food if it can be eaten, else the off hand's when
 /// that is allowed.
 fn query_held(host: &dyn ClientHost, level: i32) -> Option<Food> {
@@ -455,126 +334,8 @@ fn query_held(host: &dyn ClientHost, level: i32) -> Option<Food> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Health estimate (`FoodHelper.getEstimatedHealthIncrement`)
-// ---------------------------------------------------------------------------------------------
-
-/// The health the player would regain from a bar of `food`, `saturation` and `exhaustion`.
-fn estimated_health(mut food: i32, mut saturation: f32, mut exhaustion: f32) -> f32 {
-    if !exhaustion.is_finite() || !saturation.is_finite() {
-        return 0.0;
-    }
-    let mut health = 0.0_f32;
-    // The game's loop ends on its own; a bound keeps odd values from spinning.
-    for _ in 0..10_000 {
-        if food < 18 {
-            break;
-        }
-        while exhaustion > MAX_EXHAUSTION {
-            exhaustion -= MAX_EXHAUSTION;
-            if saturation > 0.0 {
-                saturation = (saturation - 1.0).max(0.0);
-            } else {
-                food -= 1;
-            }
-        }
-        if food >= 20 && saturation > f32::MIN_POSITIVE {
-            let limited = saturation.min(REGEN_EXHAUSTION_INCREMENT);
-            let next_up = f32::from_bits(MAX_EXHAUSTION.to_bits() + 1);
-            let until_above_max = next_up - exhaustion;
-            let iterations = ((until_above_max / limited).ceil() as i32).max(1);
-            health += limited / REGEN_EXHAUSTION_INCREMENT * iterations as f32;
-            exhaustion += limited * iterations as f32;
-        } else if food >= 18 {
-            health += 1.0;
-            exhaustion += REGEN_EXHAUSTION_INCREMENT;
-        }
-    }
-    health
-}
-
-// ---------------------------------------------------------------------------------------------
-// Icon positions (`OffsetsCache`): vanilla's shake, replayed
-// ---------------------------------------------------------------------------------------------
-
-/// Java's `java.util.Random`, which AppleSkin seeds with the HUD's tick as vanilla's HUD does.
-struct JavaRandom(u64);
-
-impl JavaRandom {
-    const MASK: u64 = (1 << 48) - 1;
-
-    fn new(seed: i64) -> Self {
-        Self((seed as u64 ^ 0x5DEE_CE66D) & Self::MASK)
-    }
-
-    fn next(&mut self, bits: u32) -> i32 {
-        self.0 = self.0.wrapping_mul(0x5DEE_CE66D).wrapping_add(0xB) & Self::MASK;
-        (self.0 >> (48 - bits)) as i32
-    }
-
-    fn next_int(&mut self, bound: i32) -> i32 {
-        let m = bound - 1;
-        let mut u = self.next(31);
-        if bound & m == 0 {
-            return ((bound as i64 * u as i64) >> 31) as i32;
-        }
-        loop {
-            let r = u % bound;
-            if u.wrapping_sub(r).wrapping_add(m) >= 0 {
-                return r;
-            }
-            u = self.next(31);
-        }
-    }
-}
-
-/// Where each heart and each food icon sits against its bar's origin, with the shake.
-struct Offsets {
-    health: Vec<(i32, i32)>,
-    food: Vec<(i32, i32)>,
-}
-
-fn offsets(hud: &HudState, level: i32, saturation: f32, animate: bool) -> Offsets {
-    let absorption = hud.absorption.ceil();
-    let bars = ((hud.max_health + absorption) / 2.0).ceil() as i32;
-    let bars = if (0..=1000).contains(&bars) { bars } else { 0 };
-    let rows = (bars as f32 / 10.0).ceil() as i32;
-    let row_height = (10 - (rows - 2)).max(3);
-
-    let (mut shake_health, mut shake_food) = (false, false);
-    if animate {
-        shake_food = saturation <= 0.0 && hud.tick.rem_euclid(level * 3 + 1) == 0;
-        shake_health = hud.health.ceil() <= 4.0;
-    }
-    let mut random = JavaRandom::new(i64::from(hud.tick.wrapping_mul(312_871)));
-
-    let mut health = vec![(0, 0); bars as usize];
-    for i in (0..bars).rev() {
-        let row = ((i + 1) as f32 / 10.0).ceil() as i32 - 1;
-        let mut y = -(row * row_height);
-        if shake_health {
-            y += random.next_int(2);
-        }
-        health[i as usize] = (i % 10 * 8, y);
-    }
-    let mut food = Vec::with_capacity(10);
-    for i in 0..10 {
-        let mut y = 0;
-        if shake_food {
-            y += random.next_int(3) - 1;
-        }
-        food.push((-(i * 8) - 9, y));
-    }
-    Offsets { health, food }
-}
-
-// ---------------------------------------------------------------------------------------------
 // Drawing
 // ---------------------------------------------------------------------------------------------
-
-/// White with the alpha `alpha` (0 to 1), as a tint.
-fn argb(alpha: f32) -> u32 {
-    (((alpha.clamp(0.0, 1.0) * 255.0).round() as u32) << 24) | 0x00FF_FFFF
-}
 
 /// A 9x9 vanilla sprite at `(x, y)`.
 fn vanilla_icon(draw: &mut dyn DrawContext, sprite: &str, x: f32, y: f32, alpha: f32) {
@@ -601,7 +362,7 @@ fn exhaustion_shown(client_value: f32) -> f32 {
     }
     match track_state() {
         Some(track) => track.exhaustion,
-        None => client_value.rem_euclid(MAX_EXHAUSTION),
+        None => fold_exhaustion(client_value),
     }
 }
 
@@ -621,8 +382,7 @@ fn estimated() -> bool {
 
 /// `drawExhaustionOverlay`: the strip behind the food bar, from the right.
 fn draw_exhaustion(draw: &mut dyn DrawContext, exhaustion: f32, right: f32, top: f32) {
-    let ratio = (exhaustion / MAX_EXHAUSTION).clamp(0.0, 1.0);
-    let width = (ratio * 81.0) as i32 as f32;
+    let width = exhaustion_strip_width(exhaustion);
     if width <= 0.0 {
         return;
     }
@@ -644,28 +404,12 @@ fn draw_saturation(
     right: f32,
     top: f32,
 ) {
-    if level + gained < 0.0 {
+    let Some((start, end, modified)) = saturation_icon_range(level, gained) else {
         return;
-    }
-    let modified = (level + gained).clamp(0.0, 20.0);
-    let end = (modified / 2.0).ceil() as i32;
-    let start = if gained != 0.0 {
-        (level / 2.0).max(0.0) as i32
-    } else {
-        0
     };
     for i in start..end {
         let (ox, oy) = offsets.food.get(i as usize).copied().unwrap_or((0, 0));
-        let effective = modified / 2.0 - i as f32;
-        let u = if effective >= 1.0 {
-            27.0
-        } else if effective > 0.5 {
-            18.0
-        } else if effective > 0.25 {
-            9.0
-        } else {
-            0.0
-        };
+        let u = saturation_outline_u(modified / 2.0 - i as f32);
         let _ = draw.sprite(
             SHEET,
             [u, 0.0, ICON, ICON],
@@ -686,12 +430,9 @@ fn draw_hunger(
     right: f32,
     top: f32,
 ) {
-    if restored <= 0 {
+    let Some((start, end, modified)) = hunger_icon_range(level, restored) else {
         return;
-    }
-    let modified = (level + restored).clamp(0, MAX_FOOD);
-    let start = (level / 2).max(0);
-    let end = (modified as f32 / 2.0).ceil() as i32;
+    };
     let (empty, half, full) = if rotten {
         (FOOD_EMPTY_HUNGER, FOOD_HALF_HUNGER, FOOD_FULL_HUNGER)
     } else {
@@ -717,12 +458,9 @@ fn draw_health(
     left: f32,
     top: f32,
 ) {
-    if modified <= health {
+    let Some((start, end, fixed)) = health_icon_range(health, modified) else {
         return;
-    }
-    let fixed = modified.ceil() as i32;
-    let start = (health.ceil() as f64 / 2.0).max(0.0) as i32;
-    let end = (modified / 2.0).ceil().max(0.0) as i32;
+    };
     let (container, half, full) = if hardcore {
         (HEART_HARDCORE_CONTAINER, HEART_HARDCORE_HALF, HEART_HARDCORE_FULL)
     } else {
@@ -759,6 +497,12 @@ fn note(text: &str) -> Text {
     note
 }
 
+/// A translated line with one value, under the icons: the numbers themselves, in the
+/// player's language. The icons alone said nothing to a player who cannot count drumsticks.
+fn value_line(key: &str, value: String) -> Text {
+    Text::translate(key, vec![Text::literal(value)])
+}
+
 fn row(icons: Vec<Text>, note_text: Option<String>) -> Text {
     let mut line = icons
         .into_iter()
@@ -772,72 +516,42 @@ fn row(icons: Vec<Text>, note_text: Option<String>) -> Text {
 /// The hunger row: a drumstick per 2 points, the half one first (AppleSkin draws from the right),
 /// or one icon and "x12" past ten.
 fn hunger_row(food: &Food) -> Option<Text> {
-    let mut bars = (food.nutrition.abs() as f32 / 2.0).ceil() as i32;
-    let mut text = None;
-    if bars > 10 {
-        text = Some(format!("x{}", if food.nutrition < 0 { -bars } else { bars }));
-        bars = 1;
-    }
-    if bars <= 0 {
-        return None;
-    }
+    let bars = hunger_bars(food.nutrition)?;
     let (full, half) = if food.rotten {
         (TIP_FOOD_FULL_HUNGER, TIP_FOOD_HALF_HUNGER)
     } else {
         (TIP_FOOD_FULL, TIP_FOOD_HALF)
     };
     // Icon `i` (counted from the right) holds points 2i and 2i+1.
-    let icons: Vec<Text> = (0..bars)
+    let icons: Vec<Text> = (0..bars.icons)
         .rev()
         .map(|i| {
-            let is_half = text.is_none() && food.nutrition.abs() - 1 == i * 2;
+            let is_half = hunger_icon_is_half(food.nutrition, i, bars.note.is_some());
             inline_sprite(if is_half { half } else { full })
         })
         .collect();
-    Some(row(icons, text))
+    Some(row(icons, bars.note.map(|n| format!("x{n}"))))
 }
 
 /// The saturation row: AppleSkin's 7 px icons (a gold row for a gain, a red one for a loss), the
 /// smaller ones for the last, or one icon and "x12" past ten.
 fn saturation_row(food: &Food) -> Text {
+    let bars = saturation_bars(food.saturation);
     let amount = food.saturation.abs();
-    let mut bars = (amount / 2.0).ceil() as i32;
-    let mut text = None;
-    if bars > 10 || bars == 0 {
-        text = Some(format!("x{}", if food.saturation < 0.0 { -bars } else { bars }));
-        bars = 1;
-    }
     let tag = if food.saturation >= 0.0 { "gain" } else { "loss" };
-    let icons: Vec<Text> = (0..bars)
+    let icons: Vec<Text> = (0..bars.icons)
         .rev()
         .map(|i| {
-            let effective = (amount - (i * 2) as f32) / 2.0;
-            let cell = if effective >= 1.0 {
-                3
-            } else if effective > 0.5 {
-                2
-            } else if effective > 0.25 {
-                1
-            } else if effective > 0.0 {
-                0
-            } else {
-                4
-            };
+            let cell = saturation_cell(amount, i);
             inline_sprite(&format!("appleskin:gui/saturation_{tag}_{cell}"))
         })
         .collect();
-    row(icons, text)
+    row(icons, bars.note.map(|n| format!("x{n}")))
 }
 
 // ---------------------------------------------------------------------------------------------
 // Debug screen
 // ---------------------------------------------------------------------------------------------
-
-/// `DecimalFormat("#.##")`: up to two decimals, none when whole.
-fn up_to_two_decimals(value: f32) -> String {
-    let text = format!("{value:.2}");
-    text.trim_end_matches('0').trim_end_matches('.').to_string()
-}
 
 // ---------------------------------------------------------------------------------------------
 // The mod
@@ -860,11 +574,12 @@ impl Hooks for Mod {
         let mut view = payloads.registrar("1").optional();
         let token = view.play_to_client_typed::<FoodSync>(PayloadId(SYNC_ID.into()), |value, _| {
             if let Ok(mut state) = SYNC.lock() {
+                let (natural_regeneration, peaceful) = decode_flags(value.flags.0);
                 *state = Some(SyncState {
                     exhaustion: value.exhaustion,
                     saturation: value.saturation,
-                    natural_regeneration: value.flags.0 & 1 != 0,
-                    peaceful: value.flags.0 & 2 != 0,
+                    natural_regeneration,
+                    peaceful,
                 });
             }
             Ok(())
@@ -1063,13 +778,7 @@ impl Hooks for Mod {
                     top,
                 );
                 if show_saturation {
-                    let new_food = food.level + held.nutrition;
-                    let new_saturation = saturation + held.saturation;
-                    let gained = if new_saturation > new_food as f32 {
-                        new_food as f32 - saturation
-                    } else {
-                        held.saturation
-                    };
+                    let gained = saturation_gained(food.level, saturation, &held);
                     draw_saturation(&mut *event.draw, &offsets, saturation, gained, flash, right, top);
                 }
             }
@@ -1089,15 +798,15 @@ impl Hooks for Mod {
             && !hud.harmed
             && !hud.regeneration
         {
-            let mut increment = 0.0;
-            if hud.health < hud.max_health {
-                let level = (food.level + held.nutrition).min(MAX_FOOD);
-                if level >= 18 && natural_regeneration {
-                    let new_saturation = (saturation + held.saturation).min(level as f32);
-                    increment = estimated_health(level, new_saturation, exhaustion);
-                }
-                increment += held.regeneration;
-            }
+            let increment = health_increment(
+                hud.health,
+                hud.max_health,
+                food.level,
+                saturation,
+                exhaustion,
+                &held,
+                natural_regeneration,
+            );
             let modified = (hud.health + increment).min(hud.max_health);
             if hud.health < modified {
                 let (left, top) = health_bar(&mut *event.draw);
@@ -1129,7 +838,18 @@ impl Hooks for Mod {
             return;
         };
         event.lines.push((hunger, u32::MAX));
+        event.lines.push((
+            value_line("appleskin.tooltip.hunger", food.nutrition.to_string()),
+            u32::MAX,
+        ));
         event.lines.push((saturation_row(&food), u32::MAX));
+        event.lines.push((
+            value_line(
+                "appleskin.tooltip.saturation",
+                up_to_two_decimals(food.saturation.abs()),
+            ),
+            u32::MAX,
+        ));
     }
 
     /// A player joined: tell their client the food state again on the next tick.
@@ -1159,20 +879,13 @@ impl Hooks for Mod {
                 .level(&*host)
                 .and_then(|level| level.difficulty(&*host))
                 == Some("peaceful");
-            let flags = i32::from(natural_regeneration) | (i32::from(peaceful) << 1);
+            let flags = sync_flags(natural_regeneration, peaceful);
 
             let uuid = player.uuid();
             let changed = match LAST_SENT.lock() {
                 Ok(mut last) => {
                     let map = last.get_or_insert_with(HashMap::new);
-                    let moved = match map.get(&uuid) {
-                        Some(&(exhaustion, saturation, sent_flags)) => {
-                            (exhaustion - food.exhaustion).abs() >= EXHAUSTION_STEP
-                                || saturation != food.saturation
-                                || sent_flags != flags
-                        }
-                        None => true,
-                    };
+                    let moved = needs_send(map.get(&uuid).copied(), food.exhaustion, food.saturation, flags);
                     if moved {
                         map.insert(uuid, (food.exhaustion, food.saturation, flags));
                     }

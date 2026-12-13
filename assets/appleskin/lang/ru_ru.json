@@ -18,5 +18,7 @@
   "appleskin.setting.show_food_debug_info": "Показатели еды на экране отладки",
   "appleskin.setting.show_food_debug_info.tooltip": "Если включено, показывает голод, насыщение и истощение на экране отладки",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Максимальная видимость показателей",
-  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Значение альфы мигающих значков в самой заметной точке (1.0 = полностью непрозрачный, 0.0 = полностью прозрачный)"
+  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Значение альфы мигающих значков в самой заметной точке (1.0 = полностью непрозрачный, 0.0 = полностью прозрачный)",
+  "appleskin.tooltip.hunger": "Голод: %s",
+  "appleskin.tooltip.saturation": "Насыщение: %s"
 }

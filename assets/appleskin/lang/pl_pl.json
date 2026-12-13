@@ -18,5 +18,7 @@
   "appleskin.setting.show_food_debug_info": "Pokazuj wartości jedzenia w ekranie debugowania",
   "appleskin.setting.show_food_debug_info.tooltip": "Jeśli włączone, pokazuje głód, nasycenie i zużycie na ekranie debugowania",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Maksymalna przezroczystość blyszczących ikon inwentarza",
-  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Wartość alfa migających ikon w ich najbardziej widocznym punkcie (1.0 = całkowicie nieprzezroczyste, 0.0 = całkowicie przezroczyste)"
+  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Wartość alfa migających ikon w ich najbardziej widocznym punkcie (1.0 = całkowicie nieprzezroczyste, 0.0 = całkowicie przezroczyste)",
+  "appleskin.tooltip.hunger": "Głód: %s",
+  "appleskin.tooltip.saturation": "Nasycenie: %s"
 }

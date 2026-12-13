@@ -18,5 +18,7 @@
   "appleskin.setting.show_food_debug_info": "Показувати значення їжі на екрані налагодження",
   "appleskin.setting.show_food_debug_info.tooltip": "Якщо ввімкнено, показує голод, насичення та виснаження на екрані налагодження",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Максимальна непрозорість миготіння іконок",
-  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Значення альфи блимаючих значків у найпомітнішій точці (1.0 = повністю непрозорий, 0.0 = повністю прозорий)"
+  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Значення альфи блимаючих значків у найпомітнішій точці (1.0 = повністю непрозорий, 0.0 = повністю прозорий)",
+  "appleskin.tooltip.hunger": "Голод: %s",
+  "appleskin.tooltip.saturation": "Насичення: %s"
 }

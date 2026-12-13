@@ -18,5 +18,7 @@
   "appleskin.setting.show_food_debug_info": "Zobrazit hodnoty jídla na obrazovce ladění",
   "appleskin.setting.show_food_debug_info.tooltip": "Pokud je zapnuto, zobrazuje hlad, nasycení a vyčerpání na ladicí obrazovce",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Neprůhlednost blikajících ikon hladu (HUD)",
-  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Hodnota alfa blikajících ikon v nejviditelnějším bodě (1.0 = plně neprůhledné, 0.0 = plně průhledné)"
+  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Hodnota alfa blikajících ikon v nejviditelnějším bodě (1.0 = plně neprůhledné, 0.0 = plně průhledné)",
+  "appleskin.tooltip.hunger": "Hlad: %s",
+  "appleskin.tooltip.saturation": "Sytost: %s"
 }

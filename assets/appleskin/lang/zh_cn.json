@@ -18,5 +18,7 @@
   "appleskin.setting.show_food_debug_info": "在调试屏幕中显示饥饿信息",
   "appleskin.setting.show_food_debug_info.tooltip": "若开启，在调试屏幕中显示你的饥饿值、饱和度和消耗度",
   "appleskin.setting.max_hud_overlay_flash_alpha": "设置HUD闪烁图标的透明度",
-  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "HUD闪烁图标最可见点的透明度 (1.0=不透明 0.0=完全透明)"
+  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "HUD闪烁图标最可见点的透明度 (1.0=不透明 0.0=完全透明)",
+  "appleskin.tooltip.hunger": "饥饿值: %s",
+  "appleskin.tooltip.saturation": "饱和度: %s"
 }

@@ -18,5 +18,7 @@
   "appleskin.setting.show_food_debug_info": "デバッグ画面に食料値を表示",
   "appleskin.setting.show_food_debug_info.tooltip": "有効な場合、デバッグ画面で空腹度・満腹度・疲労度を表示します",
   "appleskin.setting.max_hud_overlay_flash_alpha": "HUDアイコンの最大フラッシュ透明度",
-  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "アイコンが点滅する際の最大の不透明度（1.0=不透明, 0.0=透明）"
+  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "アイコンが点滅する際の最大の不透明度（1.0=不透明, 0.0=透明）",
+  "appleskin.tooltip.hunger": "満腹度: %s",
+  "appleskin.tooltip.saturation": "隠し満腹度: %s"
 }

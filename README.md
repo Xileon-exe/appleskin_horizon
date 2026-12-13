@@ -117,3 +117,10 @@ text is in [`LICENSE`](LICENSE).
 
 Not affiliated with or endorsed by Mojang, Microsoft, squeek502 or the Horizon team. Minecraft
 assets are not included: players bring their own copy of the game.
+
+## 1.1.3: the numbers in the tooltip
+
+A food's tooltip showed its icons only. Each row now carries its value under it, through the
+translation keys `appleskin.tooltip.hunger` and `appleskin.tooltip.saturation`, which the mod ships
+in every locale it supports: the hunger it restores, then the saturation, both as numbers. The
+tooltip still follows its two settings: always, or only while SHIFT is held.

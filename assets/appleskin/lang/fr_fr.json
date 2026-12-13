@@ -18,5 +18,7 @@
   "appleskin.setting.show_food_debug_info": "Montrer la nourriture sur l'écran de déboguage",
   "appleskin.setting.show_food_debug_info.tooltip": "Affiche votre faim, saturation et épuisement dans l'écran de débogage",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Opacité des icônes clignotantes de l'ATH",
-  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Opacité des icônes clignotantes à leur point le plus visible (1.0 = opaque, 0.0 = transparent)"
+  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Opacité des icônes clignotantes à leur point le plus visible (1.0 = opaque, 0.0 = transparent)",
+  "appleskin.tooltip.hunger": "Faim : %s",
+  "appleskin.tooltip.saturation": "Saturation : %s"
 }

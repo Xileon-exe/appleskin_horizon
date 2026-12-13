@@ -18,5 +18,7 @@
   "appleskin.setting.show_food_debug_info": "Hata ayıklama ekranında yemek değerlerini göster",
   "appleskin.setting.show_food_debug_info.tooltip": "Açıksa, hata ayıklama ekranında açlığı, doygunluğu ve tüketim düzeyini gösterir",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Yanıp sönen HUD simgelerinin maksimum alfası",
-  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Yanıp sönen simgelerin en görünür noktadaki alfa değeri (1.0 = tamamen opak, 0.0 = tamamen saydam)"
+  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Yanıp sönen simgelerin en görünür noktadaki alfa değeri (1.0 = tamamen opak, 0.0 = tamamen saydam)",
+  "appleskin.tooltip.hunger": "Açlık: %s",
+  "appleskin.tooltip.saturation": "Doygunluk: %s"
 }

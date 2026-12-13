@@ -18,5 +18,7 @@
   "appleskin.setting.show_food_debug_info": "uǝǝɹɔS ƃnqǝᗡ uᴉ sǝnlɐʌ pooɟ ʍoɥS",
   "appleskin.setting.show_food_debug_info.tooltip": "uǝǝɹɔS ƃnqǝᗡ uᴉ lǝʌǝl uoᴉʇsnɐɥxǝ puɐ 'uoᴉʇɐɹnʇɐs 'ɹǝƃunɥ ɹnoʎ sʍoɥs 'ǝnɹʇ ɟI",
   "appleskin.setting.max_hud_overlay_flash_alpha": "suoɔᴉ ᗡ∩H ƃuᴉɥsɐlɟ ɟo ɐɥdlɐ xɐW",
-  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "(ʇuǝɹɐdsuɐɹʇ ʎllnɟ = 0˙0 'ǝnbɐdo ʎllnɟ = 0˙Ɩ) ʇuᴉod ǝlqᴉsᴉʌ ʇsoɯ ɹᴉǝɥʇ ʇɐ suoɔᴉ ƃuᴉɥsɐlɟ ǝɥʇ ɟo ǝnlɐʌ ɐɥdl∀"
+  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "(ʇuǝɹɐdsuɐɹʇ ʎllnɟ = 0˙0 'ǝnbɐdo ʎllnɟ = 0˙Ɩ) ʇuᴉod ǝlqᴉsᴉʌ ʇsoɯ ɹᴉǝɥʇ ʇɐ suoɔᴉ ƃuᴉɥsɐlɟ ǝɥʇ ɟo ǝnlɐʌ ɐɥdl∀",
+  "appleskin.tooltip.hunger": "Hunger: %s",
+  "appleskin.tooltip.saturation": "Saturation: %s"
 }

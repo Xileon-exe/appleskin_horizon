@@ -18,5 +18,7 @@
   "appleskin.setting.show_food_debug_info": "Zeige Essens-werte im Debug Bildschirm",
   "appleskin.setting.show_food_debug_info.tooltip": "Wenn aktiviert, werden deine Hunger-, Sättigungs- und Erschöpfungswerte im Debug-Bildschirm angezeigt.",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Max Alpha von aufleuchtenden HUD icons",
-  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Alpha-Wert der blinkenden Icons an ihrem sichtbarsten Punkt (1.0 = vollständig opak, 0.0 = vollständig transparent)."
+  "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Alpha-Wert der blinkenden Icons an ihrem sichtbarsten Punkt (1.0 = vollständig opak, 0.0 = vollständig transparent).",
+  "appleskin.tooltip.hunger": "Hunger: %s",
+  "appleskin.tooltip.saturation": "Sättigung: %s"
 }
