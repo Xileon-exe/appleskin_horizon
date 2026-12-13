@@ -124,3 +124,11 @@ A food's tooltip showed its icons only. Each row now carries its value under it,
 translation keys `appleskin.tooltip.hunger` and `appleskin.tooltip.saturation`, which the mod ships
 in every locale it supports: the hunger it restores, then the saturation, both as numbers. The
 tooltip still follows its two settings: always, or only while SHIFT is held.
+
+## The mod list's name and description
+
+Horizon's Mods screen reads `name` and `description` from the manifest as plain text: a value that
+looks like a translation key is shown as that key (tested in game), and the manifest has no field
+for a per-locale name or description. This mod's entry in that list therefore stays in the
+manifest's language whatever the game language; its settings screen and its own GUI follow the game
+language through `assets/<id>/lang/`, which is where its 24 locales live.
