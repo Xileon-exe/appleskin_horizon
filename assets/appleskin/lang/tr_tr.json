@@ -1,4 +1,6 @@
 {
+  "appleskin.setting.enable_mod": "AppleSkin'i aç",
+  "appleskin.setting.enable_mod.tooltip": "Kapalıysa AppleSkin'in tüm katmanlarını, ipucu satırlarını ve hata ayıklama satırlarını gizler",
   "appleskin.setting.show_food_values_in_tooltip": "Açıklamada yemek değerini göster",
   "appleskin.setting.show_food_values_in_tooltip.tooltip": "Açıksa, SHIFT basılı tutarken yemeğin ipucunda açlık ve doygunluk değerlerini gösterir",
   "appleskin.setting.show_food_values_in_tooltip_always": "Açıklamada her zaman yemek değerini göster",
@@ -19,6 +21,8 @@
   "appleskin.setting.show_food_debug_info.tooltip": "Açıksa, hata ayıklama ekranında açlığı, doygunluğu ve tüketim düzeyini gösterir",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Yanıp sönen HUD simgelerinin maksimum alfası",
   "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Yanıp sönen simgelerin en görünür noktadaki alfa değeri (1.0 = tamamen opak, 0.0 = tamamen saydam)",
+  "appleskin.setting.show_numbers_in_tooltip": "Açlığı ve doygunluğu sayı olarak göster",
+  "appleskin.setting.show_numbers_in_tooltip.tooltip": "Açıksa yemeğin ipucu, açlığı yeşil ve doygunluğu altın renginde sayı olarak gösterir, simge olmadan",
   "appleskin.tooltip.hunger": "Açlık: %s",
   "appleskin.tooltip.saturation": "Doygunluk: %s"
 }

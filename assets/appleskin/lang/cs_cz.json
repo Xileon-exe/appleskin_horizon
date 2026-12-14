@@ -1,4 +1,6 @@
 {
+  "appleskin.setting.enable_mod": "Zapnout AppleSkin",
+  "appleskin.setting.enable_mod.tooltip": "Když je vypnuto, skryje všechna překrytí, řádky popisku a řádky ladění AppleSkin",
   "appleskin.setting.show_food_values_in_tooltip": "Zobrazit hodnoty jídla v nápovědě",
   "appleskin.setting.show_food_values_in_tooltip.tooltip": "Pokud je zapnuto, zobrazuje v popisku jídla hodnoty hladu a nasycení, když držíte SHIFT",
   "appleskin.setting.show_food_values_in_tooltip_always": "Vždy zobrazovat hodnoty jídla v nápovědě",
@@ -19,6 +21,8 @@
   "appleskin.setting.show_food_debug_info.tooltip": "Pokud je zapnuto, zobrazuje hlad, nasycení a vyčerpání na ladicí obrazovce",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Neprůhlednost blikajících ikon hladu (HUD)",
   "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Hodnota alfa blikajících ikon v nejviditelnějším bodě (1.0 = plně neprůhledné, 0.0 = plně průhledné)",
+  "appleskin.setting.show_numbers_in_tooltip": "Zobrazovat hlad a nasycení jako čísla",
+  "appleskin.setting.show_numbers_in_tooltip.tooltip": "Když je zapnuto, popisek jídla zobrazí hlad zeleně a nasycení zlatě jako čísla, bez ikon",
   "appleskin.tooltip.hunger": "Hlad: %s",
   "appleskin.tooltip.saturation": "Sytost: %s"
 }

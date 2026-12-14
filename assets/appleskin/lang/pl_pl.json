@@ -1,4 +1,6 @@
 {
+  "appleskin.setting.enable_mod": "Włącz AppleSkin",
+  "appleskin.setting.enable_mod.tooltip": "Gdy wyłączone, ukrywa wszystkie nakładki, linie podpowiedzi i linie debugowania AppleSkin",
   "appleskin.setting.show_food_values_in_tooltip": "Pokazuj wartości jedzenia w podpowiedziach",
   "appleskin.setting.show_food_values_in_tooltip.tooltip": "Jeśli włączone, pokazuje w podpowiedzi jedzenia wartości głodu i nasycenia, gdy trzymasz SHIFT",
   "appleskin.setting.show_food_values_in_tooltip_always": "Zawsze pokazuj wartości jedzenia w podpowiedziach",
@@ -19,6 +21,8 @@
   "appleskin.setting.show_food_debug_info.tooltip": "Jeśli włączone, pokazuje głód, nasycenie i zużycie na ekranie debugowania",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Maksymalna przezroczystość blyszczących ikon inwentarza",
   "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Wartość alfa migających ikon w ich najbardziej widocznym punkcie (1.0 = całkowicie nieprzezroczyste, 0.0 = całkowicie przezroczyste)",
+  "appleskin.setting.show_numbers_in_tooltip": "Pokazuj głód i nasycenie jako liczby",
+  "appleskin.setting.show_numbers_in_tooltip.tooltip": "Gdy włączone, podpowiedź jedzenia pokazuje głód na zielono, a nasycenie na złoto, bez ikon",
   "appleskin.tooltip.hunger": "Głód: %s",
   "appleskin.tooltip.saturation": "Nasycenie: %s"
 }

@@ -1,4 +1,6 @@
 {
+  "appleskin.setting.enable_mod": "Увімкнути AppleSkin",
+  "appleskin.setting.enable_mod.tooltip": "Якщо вимкнено, приховує всі накладення, рядки підказок і рядки налагодження AppleSkin",
   "appleskin.setting.show_food_values_in_tooltip": "Показувати значення їжі у підказці",
   "appleskin.setting.show_food_values_in_tooltip.tooltip": "Якщо ввімкнено, показує в підказці їжі значення голоду й насичення, коли ви тримаєте SHIFT",
   "appleskin.setting.show_food_values_in_tooltip_always": "Завжди показувати значення їжі у підказці",
@@ -19,6 +21,8 @@
   "appleskin.setting.show_food_debug_info.tooltip": "Якщо ввімкнено, показує голод, насичення та виснаження на екрані налагодження",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Максимальна непрозорість миготіння іконок",
   "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Значення альфи блимаючих значків у найпомітнішій точці (1.0 = повністю непрозорий, 0.0 = повністю прозорий)",
+  "appleskin.setting.show_numbers_in_tooltip": "Показувати голод і насичення числами",
+  "appleskin.setting.show_numbers_in_tooltip.tooltip": "Якщо увімкнено, підказка їжі показує голод зеленим, а насичення золотим числом, без значків",
   "appleskin.tooltip.hunger": "Голод: %s",
   "appleskin.tooltip.saturation": "Насичення: %s"
 }

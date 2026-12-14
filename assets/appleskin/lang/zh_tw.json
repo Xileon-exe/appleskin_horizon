@@ -1,4 +1,6 @@
 {
+  "appleskin.setting.enable_mod": "啟用 AppleSkin",
+  "appleskin.setting.enable_mod.tooltip": "關閉後隱藏 AppleSkin 的所有疊加層、提示行和除錯行",
   "appleskin.setting.show_food_values_in_tooltip": "在物品提示中顯示食物飽食度",
   "appleskin.setting.show_food_values_in_tooltip.tooltip": "若啟用，在按住 SHIFT 鍵時顯示食物的飢餓值和飽和度",
   "appleskin.setting.show_food_values_in_tooltip_always": "總是在物品提示中顯示食物飽食度",
@@ -19,6 +21,8 @@
   "appleskin.setting.show_food_debug_info.tooltip": "若開啟，在除錯畫面中顯示你的飢餓值、飽和度和消耗度",
   "appleskin.setting.max_hud_overlay_flash_alpha": "最大 HUD 圖示閃爍的不透明度",
   "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "HUD 閃爍圖示在其最可見點的不透明度值（1.0=完全不透明，0.0=完全透明）",
+  "appleskin.setting.show_numbers_in_tooltip": "以數字顯示飢餓值和飽和度",
+  "appleskin.setting.show_numbers_in_tooltip.tooltip": "開啟後，食物提示以綠色數字顯示飢餓值、以金色數字顯示飽和度，不顯示圖示",
   "appleskin.tooltip.hunger": "飢餓值: %s",
   "appleskin.tooltip.saturation": "飽和度: %s"
 }

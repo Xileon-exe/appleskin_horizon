@@ -1,4 +1,6 @@
 {
+  "appleskin.setting.enable_mod": "AppleSkin aktivieren",
+  "appleskin.setting.enable_mod.tooltip": "Wenn aus, werden alle Overlays, Tooltip-Zeilen und Debug-Zeilen von AppleSkin ausgeblendet",
   "appleskin.setting.show_food_values_in_tooltip": "Zeige Sättigungswerte im Tooltip an",
   "appleskin.setting.show_food_values_in_tooltip.tooltip": "Wenn aktiviert, zeigt die Hunger- und Sättigungswerte von Nahrung im Tooltip an, während die SHIFT-Taste gedrückt gehalten wird.",
   "appleskin.setting.show_food_values_in_tooltip_always": "Zeige Sättigungswerte immer im Tooltip an",
@@ -19,6 +21,8 @@
   "appleskin.setting.show_food_debug_info.tooltip": "Wenn aktiviert, werden deine Hunger-, Sättigungs- und Erschöpfungswerte im Debug-Bildschirm angezeigt.",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Max Alpha von aufleuchtenden HUD icons",
   "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Alpha-Wert der blinkenden Icons an ihrem sichtbarsten Punkt (1.0 = vollständig opak, 0.0 = vollständig transparent).",
+  "appleskin.setting.show_numbers_in_tooltip": "Hunger und Sättigung als Zahlen anzeigen",
+  "appleskin.setting.show_numbers_in_tooltip.tooltip": "Wenn an, zeigt der Tooltip eines Essens seinen Hunger in Grün und seine Sättigung in Gold als Zahlen, ohne Symbole",
   "appleskin.tooltip.hunger": "Hunger: %s",
   "appleskin.tooltip.saturation": "Sättigung: %s"
 }

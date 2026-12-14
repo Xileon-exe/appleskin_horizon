@@ -1,4 +1,6 @@
 {
+  "appleskin.setting.enable_mod": "AppleSkin 사용",
+  "appleskin.setting.enable_mod.tooltip": "끄면 AppleSkin의 모든 오버레이, 툴팁 줄, 디버그 줄을 숨깁니다",
   "appleskin.setting.show_food_values_in_tooltip": "아이템 설명에 회복량 표시",
   "appleskin.setting.show_food_values_in_tooltip.tooltip": "켜면 SHIFT를 누르고 있을 때 음식 툴팁에 허기와 포만감 수치를 표시합니다",
   "appleskin.setting.show_food_values_in_tooltip_always": "아이템 설명에 회복량 항상 표시",
@@ -19,6 +21,8 @@
   "appleskin.setting.show_food_debug_info.tooltip": "켜면 디버그 화면에 허기, 포만감, 소모 수치를 표시합니다",
   "appleskin.setting.max_hud_overlay_flash_alpha": "발광 HUD의 최대 투명도 값",
   "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "깜빡이는 아이콘이 가장 잘 보일 때의 알파 값(1.0 = 완전 불투명, 0.0 = 완전 투명)",
+  "appleskin.setting.show_numbers_in_tooltip": "허기와 포화도를 숫자로 표시",
+  "appleskin.setting.show_numbers_in_tooltip.tooltip": "켜면 음식 툴팁에 허기를 초록색, 포화도를 금색 숫자로 표시합니다(아이콘 없음)",
   "appleskin.tooltip.hunger": "배고픔: %s",
   "appleskin.tooltip.saturation": "포화도: %s"
 }

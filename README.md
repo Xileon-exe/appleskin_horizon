@@ -43,13 +43,16 @@ recompiled on your computer.
 
 ## Settings
 
-All ten settings of the original, with its names and defaults, on the mod's page in
-**Options > Mods**. Each one has its tooltip and its translated label.
+All ten settings of the original, with its names and defaults, plus this port's own numbers option,
+on the mod's page in **Options > Mods**. Each one has its tooltip and its translated label, and the
+master switch does too: its label used to be missing from every language, so it showed its raw key.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
+| Enable AppleSkin | on | The master switch: off, no overlay, tooltip line or F3 line is drawn. |
 | Show food values in tooltip | on | Food values in a food's tooltip while you hold SHIFT. |
 | Always show food values in tooltip | on | The same values without holding SHIFT. |
+| Show hunger and saturation as numbers | off | The tooltip shows `Hunger: +8` in green and `Saturation: +12.8` in gold, with no icons. Off, the tooltip keeps its icons. |
 | Show saturation overlay | on | Saturation over the hunger bar. |
 | Show hunger restored from held food | on | The held-food preview on the hunger bar. |
 | Show overlays for food in off-hand | on | The same preview for the off hand. |
@@ -85,7 +88,7 @@ Traditional Chinese.
 | Estimated health | yes, with the world's rules and the difficulty | no | yes, with fixed rules |
 | Food values in tooltips | yes, always or with SHIFT | yes (`Hunger +N`, `Saturation +N.N`) | no |
 | F3 entry | yes | no | no |
-| Settings | the original's ten, each with a tooltip | three | four |
+| Settings | the original's ten, each with a tooltip, plus a numbers option | three | four |
 | Languages | 25 | English labels | 2 (English, Russian) |
 | Licence | The Unlicense | MIT | MIT |
 

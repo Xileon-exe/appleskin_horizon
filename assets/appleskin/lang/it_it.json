@@ -1,4 +1,6 @@
 {
+  "appleskin.setting.enable_mod": "Attiva AppleSkin",
+  "appleskin.setting.enable_mod.tooltip": "Se disattivato, nasconde tutte le sovrapposizioni, le righe del tooltip e le righe di debug di AppleSkin",
   "appleskin.setting.show_food_values_in_tooltip": "Mostra i valori del cibo nella descrizione",
   "appleskin.setting.show_food_values_in_tooltip.tooltip": "Se attivo, mostra nella descrizione i valori di fame e saturazione del cibo mentre tieni premuto MAIUSC",
   "appleskin.setting.show_food_values_in_tooltip_always": "Mostra sempre i valori del cibo nella descrizione",
@@ -19,6 +21,8 @@
   "appleskin.setting.show_food_debug_info.tooltip": "Se attivo, mostra fame, saturazione ed esaurimento nella schermata di debug",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Opacità massima delle icone lampeggianti dell'HUD",
   "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Valore di alfa delle icone lampeggianti nel punto in cui sono più visibili (1.0 = completamente opaco, 0.0 = completamente trasparente)",
+  "appleskin.setting.show_numbers_in_tooltip": "Mostra fame e saturazione come numeri",
+  "appleskin.setting.show_numbers_in_tooltip.tooltip": "Se attivo, il tooltip di un cibo mostra la fame in verde e la saturazione in oro come numeri, senza icone",
   "appleskin.tooltip.hunger": "Fame: %s",
   "appleskin.tooltip.saturation": "Saturazione: %s"
 }

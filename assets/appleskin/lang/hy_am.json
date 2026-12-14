@@ -1,4 +1,6 @@
 {
+  "appleskin.setting.enable_mod": "Միացնել AppleSkin-ը",
+  "appleskin.setting.enable_mod.tooltip": "Եթե անջատված է, թաքցնում է AppleSkin-ի բոլոր շերտերը, հուշումների տողերը և վրիպազերծման տողերը",
   "appleskin.setting.show_food_values_in_tooltip": "Ցույց տալ սննդի արժեքները հուշումում",
   "appleskin.setting.show_food_values_in_tooltip.tooltip": "Եթե միացված է, ձեռքում պահած կերակուրի նկարագրում ցույց է տալիս քաղցի և հագեցվածության արժեքները SHIFT-ը պահելիս",
   "appleskin.setting.show_food_values_in_tooltip_always": "Միշտ ցույց տալ սննդի արժեքները հուշումում",
@@ -19,6 +21,8 @@
   "appleskin.setting.show_food_debug_info.tooltip": "Եթե միացված է, կարգաբերման էկրանում ցույց է տալիս քաղցը, հագեցվածությունը և սպառման մակարդակը",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Մաքսկիմալ անթափանցիկություն ծածկույթի թարթման ժամանակ",
   "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Թարթող պատկերակների ալֆա արժեքն իրենց ամենատեսանելի կետում (1.0 = ամբողջովին անթափանց, 0.0 = ամբողջովին թափանցիկ)",
+  "appleskin.setting.show_numbers_in_tooltip": "Ցուցադրել սովը և հագեցվածությունը թվերով",
+  "appleskin.setting.show_numbers_in_tooltip.tooltip": "Եթե միացված է, ուտելիքի հուշումը ցույց է տալիս սովը կանաչ, իսկ հագեցվածությունը ոսկեգույն թվերով՝ առանց պատկերակների",
   "appleskin.tooltip.hunger": "Քաղց՝ %s",
   "appleskin.tooltip.saturation": "Հագեցվածություն՝ %s"
 }

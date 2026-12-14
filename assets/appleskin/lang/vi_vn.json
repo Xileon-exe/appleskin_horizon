@@ -1,4 +1,6 @@
 {
+  "appleskin.setting.enable_mod": "Bật AppleSkin",
+  "appleskin.setting.enable_mod.tooltip": "Nếu tắt, ẩn mọi lớp phủ, dòng chú thích và dòng gỡ lỗi của AppleSkin",
   "appleskin.setting.show_food_values_in_tooltip": "Hiển thị giá trị thức ăn trong chú thích (tooltip)",
   "appleskin.setting.show_food_values_in_tooltip.tooltip": "Nếu đúng, hiển thị giá trị no (hunger) và bão hòa (saturation) trong chú thích (tooltip) khi giữ phím SHIFT",
   "appleskin.setting.show_food_values_in_tooltip_always": "Luôn luôn Hiển thị giá trị thức ăn trong chú thích (tooltip)",
@@ -19,6 +21,8 @@
   "appleskin.setting.show_food_debug_info.tooltip": "Nếu đúng, hiển thị độ no (hunger), độ bão hòa (saturation), độ kiệt sức (exhaustion) trong màn hình gỡ lỗi",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Alpha tối đa cho biểu tượng HUD nhấp nháy",
   "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Giá trị alpha của biểu tượng nhấp nháy tại các điểm có thể thấy được (1.0 = hoàn toàn mờ đục, 0.0 = hoàn toàn trong suốt)",
+  "appleskin.setting.show_numbers_in_tooltip": "Hiện độ đói và độ no bằng số",
+  "appleskin.setting.show_numbers_in_tooltip.tooltip": "Nếu bật, chú thích của thức ăn hiện độ đói màu xanh lá và độ no màu vàng kim bằng số, không có biểu tượng",
   "appleskin.tooltip.hunger": "Độ đói: %s",
   "appleskin.tooltip.saturation": "Độ bão hòa: %s"
 }

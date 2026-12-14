@@ -1,4 +1,6 @@
 {
+  "appleskin.setting.enable_mod": "AppleSkin を有効にする",
+  "appleskin.setting.enable_mod.tooltip": "オフにすると、AppleSkin のすべてのオーバーレイ、ツールチップの行、デバッグ行を隠します",
   "appleskin.setting.show_food_values_in_tooltip": "ツールチップに食料値を表示",
   "appleskin.setting.show_food_values_in_tooltip.tooltip": "有効な場合、SHIFTキーを押した時に、食料のツールチップに空腹度と満腹度の値を表示します",
   "appleskin.setting.show_food_values_in_tooltip_always": "常に食料値をツールチップに表示",
@@ -19,6 +21,8 @@
   "appleskin.setting.show_food_debug_info.tooltip": "有効な場合、デバッグ画面で空腹度・満腹度・疲労度を表示します",
   "appleskin.setting.max_hud_overlay_flash_alpha": "HUDアイコンの最大フラッシュ透明度",
   "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "アイコンが点滅する際の最大の不透明度（1.0=不透明, 0.0=透明）",
+  "appleskin.setting.show_numbers_in_tooltip": "満腹度と隠し満腹度を数値で表示",
+  "appleskin.setting.show_numbers_in_tooltip.tooltip": "オンの場合、食料のツールチップに満腹度を緑、隠し満腹度を金色の数値で表示します（アイコンなし）",
   "appleskin.tooltip.hunger": "満腹度: %s",
   "appleskin.tooltip.saturation": "隠し満腹度: %s"
 }

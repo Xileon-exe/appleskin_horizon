@@ -4,7 +4,8 @@
 //! - the exhaustion, as its dithered strip under the food bar;
 //! - what the food in the hand (the off hand when the main one holds nothing edible) would give:
 //!   hunger, saturation, and the estimated health, pulsing like AppleSkin's flash;
-//! - the same values in a food's tooltip, always or with SHIFT held;
+//! - the same values in a food's tooltip, always or with SHIFT held, as icons or, when the
+//!   player asks for it, as two coloured numbers;
 //! - the three values on the F3 screen;
 //! - the server's exhaustion, saturation and rules, sent to each client (vanilla keeps them to
 //!   itself), as AppleSkin does;
@@ -78,6 +79,8 @@ const ENABLE_MOD: &str = "enable_mod";
 /// The settings' keys: AppleSkin's own options (`appleskin.json5`), in snake case.
 const SHOW_FOOD_VALUES_IN_TOOLTIP: &str = "show_food_values_in_tooltip";
 const SHOW_FOOD_VALUES_IN_TOOLTIP_ALWAYS: &str = "show_food_values_in_tooltip_always";
+/// The tooltip's two lines as numbers instead of icons.
+const SHOW_NUMBERS_IN_TOOLTIP: &str = "show_numbers_in_tooltip";
 const SHOW_FOOD_VALUES_HUD_OVERLAY: &str = "show_food_values_hud_overlay";
 const SHOW_FOOD_VALUES_HUD_OVERLAY_WHEN_OFFHAND: &str = "show_food_values_hud_overlay_when_offhand";
 const SHOW_FOOD_HEALTH_HUD_OVERLAY: &str = "show_food_health_hud_overlay";
@@ -103,6 +106,7 @@ fn settings() -> Vec<SettingSpec> {
         toggle(ENABLE_MOD, true),
         toggle(SHOW_FOOD_VALUES_IN_TOOLTIP, true),
         toggle(SHOW_FOOD_VALUES_IN_TOOLTIP_ALWAYS, true),
+        toggle(SHOW_NUMBERS_IN_TOOLTIP, false),
         toggle(SHOW_SATURATION_HUD_OVERLAY, true),
         toggle(SHOW_FOOD_VALUES_HUD_OVERLAY, true),
         toggle(SHOW_FOOD_VALUES_HUD_OVERLAY_WHEN_OFFHAND, true),
@@ -503,6 +507,24 @@ fn value_line(key: &str, value: String) -> Text {
     Text::translate(key, vec![Text::literal(value)])
 }
 
+/// The hunger line's green and the saturation line's gold, as vanilla's tooltip colours them.
+const VALUE_GREEN: &str = "#55FF55";
+const VALUE_GOLD: &str = "#FFAA00";
+
+/// A translated line with one value, the whole line in `color` (`TextStyle.color`).
+fn colored_value_line(key: &str, value: String, color: &str) -> Text {
+    let style = || {
+        let mut style = TextStyle::default();
+        style.color = Some(color.to_string());
+        style
+    };
+    let mut argument = Text::literal(value);
+    argument.style = style();
+    let mut line = Text::translate(key, vec![argument]);
+    line.style = style();
+    line
+}
+
 fn row(icons: Vec<Text>, note_text: Option<String>) -> Text {
     let mut line = icons
         .into_iter()
@@ -834,6 +856,31 @@ impl Hooks for Mod {
         let Some(food) = food_of(host, event.stack) else {
             return;
         };
+        // The same food the icons would show: one that restores nothing gets no line at all.
+        if hunger_bars(food.nutrition).is_none() {
+            return;
+        }
+        // Numbers instead of icons: the hunger in green and the saturation in gold, two lines,
+        // no sprite. Off, the tooltip keeps its icons and their plain values.
+        if on(host, SHOW_NUMBERS_IN_TOOLTIP) {
+            event.lines.push((
+                colored_value_line(
+                    "appleskin.tooltip.hunger",
+                    format!("+{}", food.nutrition),
+                    VALUE_GREEN,
+                ),
+                u32::MAX,
+            ));
+            event.lines.push((
+                colored_value_line(
+                    "appleskin.tooltip.saturation",
+                    format!("+{}", up_to_two_decimals(food.saturation)),
+                    VALUE_GOLD,
+                ),
+                u32::MAX,
+            ));
+            return;
+        }
         let Some(hunger) = hunger_row(&food) else {
             return;
         };

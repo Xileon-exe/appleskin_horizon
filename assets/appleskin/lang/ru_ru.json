@@ -1,4 +1,6 @@
 {
+  "appleskin.setting.enable_mod": "Включить AppleSkin",
+  "appleskin.setting.enable_mod.tooltip": "Если выключено, скрывает все наложения, строки подсказок и строки отладки AppleSkin",
   "appleskin.setting.show_food_values_in_tooltip": "Характеристики еды в подсказке к ней",
   "appleskin.setting.show_food_values_in_tooltip.tooltip": "Если включено, показывает в подсказке еды значения голода и насыщения при удержании SHIFT",
   "appleskin.setting.show_food_values_in_tooltip_always": "Отображать характеристики постоянно",
@@ -19,6 +21,8 @@
   "appleskin.setting.show_food_debug_info.tooltip": "Если включено, показывает голод, насыщение и истощение на экране отладки",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Максимальная видимость показателей",
   "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Значение альфы мигающих значков в самой заметной точке (1.0 = полностью непрозрачный, 0.0 = полностью прозрачный)",
+  "appleskin.setting.show_numbers_in_tooltip": "Показывать голод и насыщение числами",
+  "appleskin.setting.show_numbers_in_tooltip.tooltip": "Если включено, подсказка еды показывает голод зелёным, а насыщение золотым числом, без значков",
   "appleskin.tooltip.hunger": "Голод: %s",
   "appleskin.tooltip.saturation": "Насыщение: %s"
 }

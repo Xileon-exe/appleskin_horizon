@@ -1,4 +1,6 @@
 {
+  "appleskin.setting.enable_mod": "Activar AppleSkin",
+  "appleskin.setting.enable_mod.tooltip": "Si está desactivado, oculta todas las superposiciones, líneas de descripción y líneas de depuración de AppleSkin",
   "appleskin.setting.show_food_values_in_tooltip": "Valores de comida en la descripción emergente",
   "appleskin.setting.show_food_values_in_tooltip.tooltip": "Si está activado, muestra los valores de hambre y saturación de la comida en su descripción emergente mientras se mantiene la tecla SHIFT presionada",
   "appleskin.setting.show_food_values_in_tooltip_always": "Valores de comida en la descripción emergente, siempre",
@@ -19,6 +21,8 @@
   "appleskin.setting.show_food_debug_info.tooltip": "Si está activado, muestra los valores de hambre, saturación y agotamiento en la pantalla de depuración",
   "appleskin.setting.max_hud_overlay_flash_alpha": "Transparencia máxima de los íconos parpadeantes",
   "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "La transparencia máxima de los ícnonos parpadeantes (1.0 = completamente opaco; 0.0 = completamente transparente)",
+  "appleskin.setting.show_numbers_in_tooltip": "Mostrar hambre y saturación como números",
+  "appleskin.setting.show_numbers_in_tooltip.tooltip": "Si está activado, la descripción de un alimento muestra su hambre en verde y su saturación en dorado como números, sin iconos",
   "appleskin.tooltip.hunger": "Hambre: %s",
   "appleskin.tooltip.saturation": "Saturación: %s"
 }
