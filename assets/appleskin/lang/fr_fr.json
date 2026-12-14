@@ -22,7 +22,7 @@
   "appleskin.setting.max_hud_overlay_flash_alpha": "Opacité des icônes clignotantes de l'ATH",
   "appleskin.setting.max_hud_overlay_flash_alpha.tooltip": "Opacité des icônes clignotantes à leur point le plus visible (1.0 = opaque, 0.0 = transparent)",
   "appleskin.setting.show_numbers_in_tooltip": "Montrer la faim et la saturation en nombres",
-  "appleskin.setting.show_numbers_in_tooltip.tooltip": "Si activé, l'infobulle d'un aliment montre sa faim en vert et sa saturation en or, sans icônes",
+  "appleskin.setting.show_numbers_in_tooltip.tooltip": "Si activé, l'infobulle d'un aliment montre aussi sa faim en vert et sa saturation en or, en nombres sous les icônes",
   "appleskin.tooltip.hunger": "Faim : %s",
   "appleskin.tooltip.saturation": "Saturation : %s"
 }

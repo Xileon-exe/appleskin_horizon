@@ -501,12 +501,6 @@ fn note(text: &str) -> Text {
     note
 }
 
-/// A translated line with one value, under the icons: the numbers themselves, in the
-/// player's language. The icons alone said nothing to a player who cannot count drumsticks.
-fn value_line(key: &str, value: String) -> Text {
-    Text::translate(key, vec![Text::literal(value)])
-}
-
 /// The hunger line's green and the saturation line's gold, as vanilla's tooltip colours them.
 const VALUE_GREEN: &str = "#55FF55";
 const VALUE_GOLD: &str = "#FFAA00";
@@ -860,40 +854,30 @@ impl Hooks for Mod {
         if hunger_bars(food.nutrition).is_none() {
             return;
         }
-        // Numbers instead of icons: the hunger in green and the saturation in gold, two lines,
-        // no sprite. Off, the tooltip keeps its icons and their plain values.
-        if on(host, SHOW_NUMBERS_IN_TOOLTIP) {
-            event.lines.push((
-                colored_value_line(
-                    "appleskin.tooltip.hunger",
-                    format!("+{}", food.nutrition),
-                    VALUE_GREEN,
-                ),
-                u32::MAX,
-            ));
-            event.lines.push((
-                colored_value_line(
-                    "appleskin.tooltip.saturation",
-                    format!("+{}", up_to_two_decimals(food.saturation)),
-                    VALUE_GOLD,
-                ),
-                u32::MAX,
-            ));
-            return;
-        }
+        // The icons, as AppleSkin draws them. The numbers are an addition: they never replace
+        // the icons, and with the option off no number is written at all.
         let Some(hunger) = hunger_row(&food) else {
             return;
         };
         event.lines.push((hunger, u32::MAX));
+        event.lines.push((saturation_row(&food), u32::MAX));
+        if !on(host, SHOW_NUMBERS_IN_TOOLTIP) {
+            return;
+        }
+        // The same values as numbers under the icons: the hunger in green, the saturation in gold.
         event.lines.push((
-            value_line("appleskin.tooltip.hunger", food.nutrition.to_string()),
+            colored_value_line(
+                "appleskin.tooltip.hunger",
+                format!("+{}", food.nutrition),
+                VALUE_GREEN,
+            ),
             u32::MAX,
         ));
-        event.lines.push((saturation_row(&food), u32::MAX));
         event.lines.push((
-            value_line(
+            colored_value_line(
                 "appleskin.tooltip.saturation",
-                up_to_two_decimals(food.saturation.abs()),
+                format!("+{}", up_to_two_decimals(food.saturation)),
+                VALUE_GOLD,
             ),
             u32::MAX,
         ));
