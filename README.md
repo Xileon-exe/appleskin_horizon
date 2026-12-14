@@ -1,137 +1,127 @@
-# AppleSkin + for Horizon
+<div align="center">
 
-AppleSkin + is the complete [AppleSkin](https://github.com/squeek502/AppleSkin) experience for
-[Horizon](https://github.com/horizon-rust/horizon): the food numbers vanilla keeps hidden, drawn on
-the HUD and in tooltips. It is a client-side WebAssembly mod (`.hmod`).
+<img src="icon.png" width="96" alt="AppleSkin Plus icon">
 
-- Published version: **1.1.1**
-- Release: <https://github.com/Xileon-exe/appleskin_horizon/releases/tag/v1.1.1>
-- File: `appleskin_plus.hmod` (3 159 443 bytes, sha256
-  `10c192b3193547818495cf2ee221e201c75498e3b2e4298217ec9efd09bb1f42`)
-- Source tree: **1.1.2**, not released yet. It translates the ten tooltips that were still in
-  English in `cs_cz`, `hy_am`, `ko_kr`, `pl_pl`, `ru_ru`, `tr_tr` and `uk_ua`; the download links
-  above still point at the published 1.1.1.
+# AppleSkin Plus
+
+[![Horizon](https://img.shields.io/badge/Horizon-26.3-2cc4d6?style=flat-square)](https://github.com/horizon-rust/horizon)
+[![Minecraft](https://img.shields.io/badge/Minecraft-Java%2026.3-62b47a?style=flat-square)](https://www.minecraft.net)
+[![Nightly](https://img.shields.io/badge/nightly-2026--12--13%207ec3f5b-8957e5?style=flat-square)](#install)
+[![Version](https://img.shields.io/badge/version-1.1.4-2cc4d6?style=flat-square)](https://github.com/Xileon-exe/appleskin_horizon/releases)
+[![Licence](https://img.shields.io/badge/licence-Unlicense-blue?style=flat-square)](LICENSE)
+
+**Saturation, exhaustion, held-food previews, estimated health and food tooltips for the Horizon client.**
+[What it is](#what-it-is) | [What it does](#what-it-does) | [Why this port](#why-this-port) | [Install](#install) | [Settings](#settings) | [Multiplayer](#multiplayer) | [Development](#development) | [Contributors](#contributors) | [Credits](#credits) | [Licence](#licence)
+
+</div>
+
+## What it is
+
+AppleSkin Plus is a client mod for Horizon, the Minecraft: Java Edition 26.3 client written in Rust. It is a port of [AppleSkin](https://github.com/squeek502/AppleSkin) by squeek502.
+
+Minecraft shows your hunger. It hides **saturation**, the buffer that decides how quickly you regenerate, and **exhaustion**, the hidden counter that drains saturation. The mod puts both on the HUD and in tooltips, and shows what the food in your hand is really worth. It is for players who plan a fight, a farm or a long walk and want to know what their next meal will do.
 
 ## What it does
 
-Vanilla shows twenty hunger points and says nothing about saturation, exhaustion, the food in your
-hand or what it will do for your health. This port follows AppleSkin's own logic for all of it.
+### On the hunger bar
 
-- **Saturation** over the hunger bar, half an icon per point, filling right to left as the hunger
-  icons do.
-- **Exhaustion** as the original's dithered underlay behind the hunger bar.
-- **Held-food preview**: what the food in your hand (the off hand when the main hand holds nothing
-  edible) would restore - hunger, saturation and the estimated health. It flashes as in the original
-  and shakes with vanilla's icon animation.
-- **Food tooltips**: hunger, saturation and the effect, with the atlas icons, always or with SHIFT
-  held.
-- **F3 screen**: one entry gives hunger, saturation and exhaustion.
-- **Estimated health** follows the world's rules and the difficulty when the server sends them.
+Saturation is drawn as golden outlines over the hunger icons it covers, and exhaustion as a dithered underlay behind the bar, as the original draws them. The overlays follow the game's own animation, so they shake with the vanilla icons when you take a hit.
+
+### The food in your hand
+
+The food you hold is previewed as a pulsing set of hunger and saturation icons, with the health it would restore on top of your health bar. When the main hand holds nothing edible, the off hand is used. The preview uses the game's own food rules, the difficulty and the world's regeneration settings.
+
+### In tooltips
+
+Every food item can show its hunger, its saturation and its effect in its tooltip, with the mod's own icon rows. An option shows the values as numbers instead. Choose always, or only while `SHIFT` is held.
+
+### On the debug screen
+
+The F3 screen gains a compact `hunger, sat, exh` line, so you can read the exact values while you test.
+
+## Why this port
+
+- **The stack's own values.** The tooltip and the held-food preview read the food component of the stack that is shown, and fall back to the item's default values only when the stack carries none, which is what the original does.
+- **The original's ten settings and defaults.** Each one keeps the original's name, default and tooltip, and its label is translated: 25 language files ship in the package.
+- **The HUD follows the game.** The overlays are HUD layers placed from the hunger bar's own position, so another mod that moves the bar moves the overlays with it.
+- **Optional server channel.** With the mod on both sides, a payload channel (`appleskin:food_sync`) carries the server's exhaustion, saturation and the two rules the estimate needs. Without it, the client estimates from what the game sends.
+- **Tested.** 32 unit tests cover the food maths, the health estimate, the icon offsets, the tooltip payload and the sync messages; they need no game.
+
+Known limit: an item whose food values a data pack or another mod changed can still show its default values in the tooltip and the preview.
 
 ## Install
 
-Install it from the launcher's **Mods** page, or put the file into Horizon's mods folder by hand:
+1. Download `appleskin_plus.hmod` from the [releases page](https://github.com/Xileon-exe/appleskin_horizon/releases).
+2. Put it in `%APPDATA%\horizon\horizon-mods\`.
+3. Enable **AppleSkin Plus** in **Options → Mods** if it is not already on.
+4. Press **Play**.
 
-1. Download [`appleskin_plus.hmod`](https://github.com/Xileon-exe/appleskin_horizon/releases/download/v1.1.1/appleskin_plus.hmod)
-   from the [v1.1.1 release](https://github.com/Xileon-exe/appleskin_horizon/releases/tag/v1.1.1).
-2. Put it into Horizon's mods folder. On Windows that is `%APPDATA%\horizon\horizon-mods\`.
-3. Start Horizon and enable **AppleSkin +** in **Options > Mods**.
-4. Join a world or a server. Nothing needs to be installed on the server.
-
-The package is WebAssembly, so the launcher does not ask for the native-code approval and nothing is
-recompiled on your computer.
+The package is compiled against the pinned Nightly, Horizon build `7ec3f5b` (Nightly 2026-12-13). A package built for another build is refused at load time: install the version that names the build you play.
 
 ## Settings
 
-All ten settings of the original, with its names and defaults, plus this port's own numbers option,
-on the mod's page in **Options > Mods**. Each one has its tooltip and its translated label, and the
-master switch does too: its label used to be missing from every language, so it showed its raw key.
+Open **Options → Mods → AppleSkin Plus** in game. Every toggle is on by default except the numbers in tooltips, and the flash alpha starts at `0.65`.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| Enable AppleSkin | on | The master switch: off, no overlay, tooltip line or F3 line is drawn. |
-| Show food values in tooltip | on | Food values in a food's tooltip while you hold SHIFT. |
-| Always show food values in tooltip | on | The same values without holding SHIFT. |
-| Show hunger and saturation as numbers | off | The tooltip shows `Hunger: +8` in green and `Saturation: +12.8` in gold, with no icons. Off, the tooltip keeps its icons. |
-| Show saturation overlay | on | Saturation over the hunger bar. |
-| Show hunger restored from held food | on | The held-food preview on the hunger bar. |
-| Show overlays for food in off-hand | on | The same preview for the off hand. |
-| Show exhaustion underlay | on | The exhaustion strip behind the hunger bar. |
-| Show estimated health overlay | on | The health the held food would give, on the hearts. |
-| Animate HUD icons to match Minecraft | on | Shake the preview icons as vanilla shakes its own. |
-| Show food values in Debug Screen | on | The F3 entry. |
-| Max alpha of flashing HUD icons | 0.65 | How visible the flashing icons get, 0.0 to 1.0. |
+| Enable AppleSkin | On | Turns the mod off completely, overlays and tooltips included. |
+| Show food values in tooltip | On | Shows the food values while `SHIFT` is held. |
+| Always show food values in tooltip | On | Shows the food values without holding `SHIFT`. |
+| Show hunger and saturation as numbers | Off | Writes the values as numbers instead of the icon rows. |
+| Show saturation overlay | On | Draws saturation over the hunger bar. |
+| Show hunger restored from held food | On | Previews the hunger the held food would restore. |
+| Show overlays for food in off-hand | On | Allows the preview when the food is in the off hand. |
+| Show exhaustion underlay | On | Draws the exhaustion strip under the hunger bar. |
+| Show estimated health overlay | On | Shows the health the held food could restore. |
+| Animate HUD icons to match Minecraft | On | Makes the overlays shake with the vanilla icons. |
+| Show food values in Debug Screen | On | Adds the food line to F3. |
+| Max alpha of flashing HUD icons | `0.65` | How visible the pulsing held-food preview is, from 0 to 1 in steps of 0.05. |
 
-The labels and their tooltips ship in twenty-five languages: Czech, German, English (United Kingdom
-and Minecraft's upside-down variant), seven Spanish variants, French, Armenian, Italian, Japanese,
-Korean, Polish, Brazilian Portuguese, Russian, Turkish, Ukrainian, Vietnamese, Simplified Chinese and
-Traditional Chinese.
+## Multiplayer
 
-## Multiplayer and known limits
+The mod is optional on both sides.
 
-- An optional payload channel (`appleskin:food_sync`) brings the server's exhaustion, saturation and
-  the two rules the health estimate needs. It is optional: a peer without it still joins.
-- Without that synchronisation, exhaustion shows only where the client knows the value, and the
-  estimated health assumes natural regeneration is on and the world is not peaceful.
-- Food a server has customised shows the default values, because the client sees the default
-  component.
-- The mod is client-side only (`side = "client"`) and changes nothing in the world.
+| Server | Client | Result |
+| --- | --- | --- |
+| Vanilla | With AppleSkin Plus | Connects normally; saturation and exhaustion are estimated from what the game sends. |
+| With the sync mod | With AppleSkin Plus | The server's exhaustion, saturation and the two rules the health estimate needs are sent to the client. |
+| Without the mod | With AppleSkin Plus | Connects normally; the client estimates on its own. |
 
-## Compared with the other AppleSkin ports
+Some servers disallow HUD mods and may treat this one as a cheat: check their rules before you play.
 
-| | **AppleSkin + 1.1.1** (this port) | AppleSkin (Horizon) `appleskin_hzn` 0.2.1 | appleskin-horizon 0.2.0 |
-| --- | --- | --- | --- |
-| Package | WebAssembly `.hmod`, installed by the launcher, no native-code approval | native mod, built by the launcher, native-code approval | native mod, native-code approval and a Build step |
-| Saturation on the hunger bar | yes | yes | yes |
-| Exhaustion strip | yes, and the server can send the true value | no | yes, single player only |
-| Held-food preview | yes | no | yes |
-| Estimated health | yes, with the world's rules and the difficulty | no | yes, with fixed rules |
-| Food values in tooltips | yes, always or with SHIFT | yes (`Hunger +N`, `Saturation +N.N`) | no |
-| F3 entry | yes | no | no |
-| Settings | the original's ten, each with a tooltip, plus a numbers option | three | four |
-| Languages | 25 | English labels | 2 (English, Russian) |
-| Licence | The Unlicense | MIT | MIT |
-
-The three ports are independent. `appleskin_hzn` is a native Rust implementation by Jorungandr;
-appleskin-horizon 0.2.0 is Zeropainter2386's rewrite on the mod API. This port follows AppleSkin's
-own code and keeps its ten settings, so a player who knows the original finds the same switches.
-
-## Build
+## Development
 
 ```sh
 cargo horizon-mod build --wasm
-cargo horizon-mod check
 ```
 
-The package lands in `target/horizon-mod/appleskin_plus.hmod`.
+This writes `target/horizon-mod/appleskin_plus.hmod`. `cargo horizon-mod check` builds it for the host and for `wasm32` and reports what it uses of the API. `cargo test` runs the 32 unit tests; they need no game and no host.
 
-## Licence and credits
+The build is pinned to Horizon `7ec3f5b`. To follow a newer Nightly, update the SDK pin in `Cargo.toml` (`[package.metadata.horizon]`) and the `sha512` in `horizon-mod.toml` after the rebuild, then run `cargo horizon-mod check` again.
 
-This port is released under **The Unlicense**, the same as the original.
+### Project layout
 
-- Original mod: **AppleSkin** by **squeek502** and contributors -
-  <https://github.com/squeek502/AppleSkin>, The Unlicense (public domain).
-- Horizon port: **Xileon-exe**.
+```text
+src/lib.rs     the hooks: HUD layers, tooltips, the F3 line and the settings
+src/logic.rs   pure rules: food maths, the health estimate, the icon offsets
+assets/appleskin/  the HUD sheet, the tooltip icons and the settings text (25 files)
+horizon-mod.toml   mod manifest and the package pin
+Cargo.toml         Rust crate and pinned SDK build
+```
 
-The port follows the original's behaviour and logic (flash, offsets, estimated health,
-synchronisation) and ships its `icons.png` artwork, which The Unlicense allows without conditions;
-the credit is given as a courtesy in [`NOTICE.md`](NOTICE.md) and in the package. The full licence
-text is in [`LICENSE`](LICENSE).
+## Contributors
 
-Not affiliated with or endorsed by Mojang, Microsoft, squeek502 or the Horizon team. Minecraft
-assets are not included: players bring their own copy of the game.
+- **[Xileon-exe](https://github.com/Xileon-exe)**: the Horizon port, its settings, its sync channel and its documentation.
+- **[squeek502](https://github.com/squeek502)** and contributors: the original AppleSkin.
 
-## 1.1.3: the numbers in the tooltip
+## Credits
 
-A food's tooltip showed its icons only. Each row now carries its value under it, through the
-translation keys `appleskin.tooltip.hunger` and `appleskin.tooltip.saturation`, which the mod ships
-in every locale it supports: the hunger it restores, then the saturation, both as numbers. The
-tooltip still follows its two settings: always, or only while SHIFT is held.
+- **Original mod:** AppleSkin by [squeek502](https://github.com/squeek502) and contributors, [squeek502/AppleSkin](https://github.com/squeek502/AppleSkin), released under **The Unlicense**. The port keeps the original's `icons.png` artwork under that licence and credits the original in `NOTICE.md`.
 
-## The mod list's name and description
+See [`NOTICE.md`](NOTICE.md) for the full attribution.
 
-Horizon's Mods screen reads `name` and `description` from the manifest as plain text: a value that
-looks like a translation key is shown as that key (tested in game), and the manifest has no field
-for a per-locale name or description. This mod's entry in that list therefore stays in the
-manifest's language whatever the game language; its settings screen and its own GUI follow the game
-language through `assets/<id>/lang/`, which is where its 24 locales live.
+## Licence
+
+**The Unlicense** (public domain). See [`LICENSE`](LICENSE).
+
+Not affiliated with or endorsed by Mojang Studios, Microsoft, squeek502 or the Horizon team.
