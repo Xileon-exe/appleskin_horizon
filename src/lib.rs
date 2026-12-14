@@ -271,8 +271,13 @@ fn elements(tag: &Tag) -> &[Tag] {
 /// food a data pack or another mod changed reads as the player sees it.
 fn food_of(host: &dyn ClientHost, stack: &ItemStack) -> Option<Food> {
     let resource = ItemResource::of(stack);
+    // The stack's own component first (`ItemResource::component`): a food a data pack, a world or
+    // another mod changed carries its own nutrition and saturation in the stack, and those are the
+    // values the player eats. Only a stack that keeps the item's default falls back to it, through
+    // `ItemResource::value`.
     let component = |id: &str| -> Option<Tag> {
-        ComponentId::new(id).and_then(|id| resource.value(host, &id))
+        let id = ComponentId::new(id)?;
+        resource.component(&id).or_else(|| resource.value(host, &id))
     };
     let food = component("minecraft:food")?;
     let nutrition = number(food.get("nutrition")?)? as i32;
