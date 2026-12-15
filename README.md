@@ -45,7 +45,7 @@ The F3 screen gains a compact `hunger, sat, exh` line, so you can read the exact
 - **The original's ten settings and defaults.** Each one keeps the original's name, default and tooltip, and its label is translated: 25 language files ship in the package.
 - **The HUD follows the game.** The overlays are HUD layers placed from the hunger bar's own position, so another mod that moves the bar moves the overlays with it.
 - **Optional server channel.** With the mod on both sides, a payload channel (`appleskin:food_sync`) carries the server's exhaustion, saturation and the two rules the estimate needs. Without it, the client estimates from what the game sends.
-- **Tested.** 32 unit tests cover the food maths, the health estimate, the icon offsets, the tooltip payload and the sync messages; they need no game.
+- **Tested.** 36 unit tests cover the food components (vanilla, modded, non-food and missing data), the food maths, the health estimate, the icon offsets, the tooltip payload and the sync messages; they need no game.
 
 Known limit: an item whose food values a data pack or another mod changed can still show its default values in the tooltip and the preview.
 
@@ -95,7 +95,7 @@ Some servers disallow HUD mods and may treat this one as a cheat: check their ru
 cargo horizon-mod build --wasm
 ```
 
-This writes `target/horizon-mod/appleskin_plus.hmod`. `cargo horizon-mod check` builds it for the host and for `wasm32` and reports what it uses of the API. `cargo test` runs the 32 unit tests; they need no game and no host.
+This writes `target/horizon-mod/appleskin_plus.hmod`. `cargo horizon-mod check` builds it for the host and for `wasm32` and reports what it uses of the API. `cargo test` runs the 36 unit tests; they need no game and no host.
 
 The build is pinned to Horizon `7ec3f5b`. To follow a newer Nightly, update the SDK pin in `Cargo.toml` (`[package.metadata.horizon]`) and the `sha512` in `horizon-mod.toml` after the rebuild, then run `cargo horizon-mod check` again.
 

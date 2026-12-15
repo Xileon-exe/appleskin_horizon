@@ -33,10 +33,10 @@ use mod_api::{
 
 use crate::logic::{
     argb, can_consume, decode_flags, exhaustion_strip_width, fold_exhaustion, health_icon_range,
-    health_increment, hunger_bars, hunger_icon_is_half, hunger_icon_range, is_harmful, needs_send,
-    offsets, regeneration_health, saturation_bars, saturation_cell, saturation_gained,
-    saturation_icon_range, saturation_outline_u, sync_flags, up_to_two_decimals, Flash, Food,
-    HudState, Offsets, Track, ICON, MAX_EXHAUSTION, MAX_FOOD,
+    health_increment, hunger_bars, hunger_icon_is_half, hunger_icon_range, needs_send, offsets,
+    parse_food, saturation_bars, saturation_cell, saturation_gained, saturation_icon_range,
+    saturation_outline_u, sync_flags, up_to_two_decimals, Flash, Food, HudState, Offsets, Track,
+    ICON, MAX_EXHAUSTION, MAX_FOOD,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -239,89 +239,26 @@ static IN_WORLD: AtomicBool = AtomicBool::new(false);
 // Food values
 // ---------------------------------------------------------------------------------------------
 
-/// A number tag as an `f64`, whatever width the item report gave it.
-fn number(tag: &Tag) -> Option<f64> {
-    Some(match tag {
-        Tag::Byte(v) => f64::from(*v),
-        Tag::Short(v) => f64::from(*v),
-        Tag::Int(v) => f64::from(*v),
-        Tag::Long(v) => *v as f64,
-        Tag::Float(bits) => f64::from(f32::from_bits(*bits)),
-        Tag::Double(bits) => f64::from_bits(*bits),
-        _ => return None,
-    })
-}
-
-fn string(tag: &Tag) -> Option<String> {
-    match tag {
-        Tag::String(s) => s.to_string().ok(),
-        _ => None,
-    }
-}
-
-fn elements(tag: &Tag) -> &[Tag] {
-    match tag {
-        Tag::List(items) => items,
-        _ => &[],
-    }
-}
-
 /// The food values of `stack`, None when it is not food. The components are the stack's own
-/// (`ItemResource::value`: its override, else the item's default, none where it was removed), so
-/// food a data pack or another mod changed reads as the player sees it.
+/// (`ItemResource::value`: its override, else the item's default, none where it was removed), and
+/// the item's own component (`host.item_default_component`) is read directly by item key, so a
+/// food item added by another mod is read from its `minecraft:food` component too.
 fn food_of(host: &dyn ClientHost, stack: &ItemStack) -> Option<Food> {
     let resource = ItemResource::of(stack);
-    // The stack's own component first (`ItemResource::component`): a food a data pack, a world or
-    // another mod changed carries its own nutrition and saturation in the stack, and those are the
-    // values the player eats. Only a stack that keeps the item's default falls back to it, through
-    // `ItemResource::value`.
     let component = |id: &str| -> Option<Tag> {
         let id = ComponentId::new(id)?;
-        resource.component(&id).or_else(|| resource.value(host, &id))
+        // The effective stack value first (its override, its `!` removal, else the item's
+        // default), then the item's component by item key as the fallback when the host has no
+        // effective value, then the stack's own component as the old path.
+        resource
+            .value(host, &id)
+            .or_else(|| host.item_default_component(stack.item(), id.as_str()))
+            .or_else(|| resource.component(&id))
     };
-    let food = component("minecraft:food")?;
-    let nutrition = number(food.get("nutrition")?)? as i32;
-    let saturation = food.get("saturation").and_then(number).unwrap_or(0.0) as f32;
-    let always = food
-        .get("can_always_eat")
-        .and_then(number)
-        .is_some_and(|v| v != 0.0);
-
-    // What eating it applies: harmful effects (rotten), and Regeneration's health.
-    let mut rotten = false;
-    let mut regeneration = 0.0_f32;
-    if let Some(consumable) = component("minecraft:consumable") {
-        if let Some(on_consume) = consumable.get("on_consume_effects") {
-            for consume_effect in elements(on_consume) {
-                let Some(effects) = consume_effect.get("effects") else {
-                    continue;
-                };
-                // The original adds the Regeneration of each consume effect once.
-                let mut regeneration_counted = false;
-                for effect in elements(effects) {
-                    let Some(id) = effect.get("id").and_then(string) else {
-                        continue;
-                    };
-                    rotten |= is_harmful(&id);
-                    if id.strip_prefix("minecraft:").unwrap_or(&id) == "regeneration"
-                        && !regeneration_counted
-                    {
-                        let amplifier = effect.get("amplifier").and_then(number).unwrap_or(0.0) as u32;
-                        let duration = effect.get("duration").and_then(number).unwrap_or(0.0);
-                        regeneration += regeneration_health(duration, amplifier);
-                        regeneration_counted = true;
-                    }
-                }
-            }
-        }
-    }
-    Some(Food {
-        nutrition,
-        saturation,
-        always,
-        rotten,
-        regeneration,
-    })
+    parse_food(
+        component("minecraft:food").as_ref(),
+        component("minecraft:consumable").as_ref(),
+    )
 }
 
 /// The food in `hand`, None for an empty hand or one that holds no food.

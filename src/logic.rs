@@ -3,6 +3,8 @@
 //! code (3.0.10) it is named after; the tests compare them with values computed by that original code.
 #![allow(dead_code)]
 
+use mod_api::Tag;
+
 /// Vanilla's food and health icons are 9 px.
 pub const ICON: f32 = 9.0;
 pub const MAX_FOOD: i32 = 20;
@@ -66,6 +68,85 @@ pub fn regeneration_health(duration: f64, amplifier: u32) -> f32 {
 /// `FoodHelper.canConsume`: `Player.canEat`.
 pub fn can_consume(level: i32, food: &Food) -> bool {
     food.always || level < MAX_FOOD
+}
+
+/// A number of an item component, whatever width the item report gave it.
+fn number(tag: &Tag) -> Option<f64> {
+    Some(match tag {
+        Tag::Byte(v) => f64::from(*v),
+        Tag::Short(v) => f64::from(*v),
+        Tag::Int(v) => f64::from(*v),
+        Tag::Long(v) => *v as f64,
+        Tag::Float(bits) => f64::from(f32::from_bits(*bits)),
+        Tag::Double(bits) => f64::from_bits(*bits),
+        _ => return None,
+    })
+}
+
+/// A string of an item component.
+fn string(tag: &Tag) -> Option<String> {
+    match tag {
+        Tag::String(s) => s.to_string().ok(),
+        _ => None,
+    }
+}
+
+/// The elements of a list component, empty for any other tag.
+fn elements(tag: &Tag) -> &[Tag] {
+    match tag {
+        Tag::List(items) => items,
+        _ => &[],
+    }
+}
+
+/// The food values of an item: its `minecraft:food` component (`nutrition`, `saturation`,
+/// `can_always_eat`) and, when present, the harmful effects and Regeneration of its
+/// `minecraft:consumable` component (`on_consume_effects`). None for an item without a food
+/// component or without a nutrition number.
+pub fn parse_food(food: Option<&Tag>, consumable: Option<&Tag>) -> Option<Food> {
+    let food = food?;
+    let nutrition = number(food.get("nutrition")?)? as i32;
+    let saturation = food.get("saturation").and_then(number).unwrap_or(0.0) as f32;
+    let always = food
+        .get("can_always_eat")
+        .and_then(number)
+        .is_some_and(|v| v != 0.0);
+
+    // What eating it applies: harmful effects (rotten), and Regeneration's health.
+    let mut rotten = false;
+    let mut regeneration = 0.0_f32;
+    if let Some(consumable) = consumable {
+        if let Some(on_consume) = consumable.get("on_consume_effects") {
+            for consume_effect in elements(on_consume) {
+                let Some(effects) = consume_effect.get("effects") else {
+                    continue;
+                };
+                // The original adds the Regeneration of each consume effect once.
+                let mut regeneration_counted = false;
+                for effect in elements(effects) {
+                    let Some(id) = effect.get("id").and_then(string) else {
+                        continue;
+                    };
+                    rotten |= is_harmful(&id);
+                    if id.strip_prefix("minecraft:").unwrap_or(&id) == "regeneration"
+                        && !regeneration_counted
+                    {
+                        let amplifier = effect.get("amplifier").and_then(number).unwrap_or(0.0) as u32;
+                        let duration = effect.get("duration").and_then(number).unwrap_or(0.0);
+                        regeneration += regeneration_health(duration, amplifier);
+                        regeneration_counted = true;
+                    }
+                }
+            }
+        }
+    }
+    Some(Food {
+        nutrition,
+        saturation,
+        always,
+        rotten,
+        regeneration,
+    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1407,6 +1488,56 @@ mod tests {
     fn a_huge_max_health_gives_no_bars_like_the_original() {
         let hud = HudState { tick: 1, health: 20.0, max_health: 5000.0, ..HudState::default() };
         assert!(offsets(&hud, 20, 5.0, true).health.is_empty());
+    }
+
+    // ---- food components of vanilla and modded items --------------------------------------
+
+    #[test]
+    fn a_vanilla_food_reads_its_nutrition_and_saturation() {
+        // A plain apple: the `minecraft:food` component of vanilla's item report.
+        let food = Tag::compound([
+            ("nutrition", Tag::Int(4)),
+            ("saturation", Tag::Double(f64::to_bits(2.4))),
+            ("can_always_eat", Tag::Byte(0)),
+        ]);
+        assert_eq!(
+            parse_food(Some(&food), None),
+            Some(Food { nutrition: 4, saturation: 2.4, always: false, rotten: false, regeneration: 0.0 })
+        );
+    }
+
+    #[test]
+    fn a_modded_food_reads_its_own_modified_nutrition_and_saturation() {
+        // A food another mod added or changed: 8 hunger and 12.8 saturation, always edible.
+        let food = Tag::compound([
+            ("nutrition", Tag::Int(8)),
+            ("saturation", Tag::Float(12.8_f32.to_bits())),
+            ("can_always_eat", Tag::Byte(1)),
+        ]);
+        let got = parse_food(Some(&food), None).expect("a food component with nutrition is food");
+        assert_eq!((got.nutrition, got.saturation, got.always), (8, 12.8, true));
+        // The values are those of the component, not the vanilla item's defaults.
+        assert_ne!(got.nutrition, 4);
+        assert_ne!(got.saturation, 2.4);
+    }
+
+    #[test]
+    fn an_item_without_a_food_component_is_not_food() {
+        // A non-food item has no `minecraft:food` component at all.
+        assert_eq!(parse_food(None, None), None);
+        // And a component that is not the food shape is refused too.
+        let not_food = Tag::compound([("nutrition", Tag::String("four".into()))]);
+        assert_eq!(parse_food(Some(&not_food), None), None);
+    }
+
+    #[test]
+    fn absent_or_incomplete_food_data_gives_nothing() {
+        // Missing component data, an empty compound and a food tag without nutrition.
+        assert_eq!(parse_food(None, Some(&Tag::compound(Vec::<(&str, Tag)>::new()))), None);
+        let empty = Tag::compound(Vec::<(&str, Tag)>::new());
+        assert_eq!(parse_food(Some(&empty), None), None);
+        let no_nutrition = Tag::compound([("saturation", Tag::Double(f64::to_bits(2.4)))]);
+        assert_eq!(parse_food(Some(&no_nutrition), None), None);
     }
 
     #[test]
