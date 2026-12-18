@@ -61,8 +61,15 @@ pub fn is_harmful(effect: &str) -> bool {
 
 /// Health a Regeneration effect gives: `floor(duration / max(50 >> amplifier, 1))`.
 pub fn regeneration_health(duration: f64, amplifier: u32) -> f32 {
+    if !duration.is_finite() {
+        return 0.0;
+    }
     let interval = (50_u32 >> amplifier.min(31)).max(1) as f64;
-    (duration / interval).floor() as f32
+    let health = (duration / interval).floor();
+    if !health.is_finite() {
+        return 0.0;
+    }
+    health.clamp(f64::from(f32::MIN), f64::from(f32::MAX)) as f32
 }
 
 /// `FoodHelper.canConsume`: `Player.canEat`.
@@ -106,7 +113,9 @@ fn elements(tag: &Tag) -> &[Tag] {
 pub fn parse_food(food: Option<&Tag>, consumable: Option<&Tag>) -> Option<Food> {
     let food = food?;
     let nutrition = number(food.get("nutrition")?)? as i32;
+    // A broken (non-finite) saturation is treated as none, not left to poison the maths.
     let saturation = food.get("saturation").and_then(number).unwrap_or(0.0) as f32;
+    let saturation = if saturation.is_finite() { saturation } else { 0.0 };
     let always = food
         .get("can_always_eat")
         .and_then(number)
@@ -164,12 +173,41 @@ pub fn estimated_health(mut food: i32, mut saturation: f32, mut exhaustion: f32)
         if food < 18 {
             break;
         }
-        while exhaustion > MAX_EXHAUSTION {
-            exhaustion -= MAX_EXHAUSTION;
-            if saturation > 0.0 {
-                saturation = (saturation - 1.0).max(0.0);
+        if exhaustion > MAX_EXHAUSTION {
+            // A normal value replays the game's subtraction exactly. A huge one is paid in
+            // bulk, so a bad exhaustion (a command, a mod) cannot spin for billions of turns.
+            let steps = ((f64::from(exhaustion) - f64::from(MAX_EXHAUSTION))
+                / f64::from(MAX_EXHAUSTION))
+                .ceil();
+            if steps > 64.0 {
+                let steps = steps as u64;
+                let sat_steps = if saturation > 0.0 {
+                    saturation.ceil().min(u64::MAX as f32) as u64
+                } else {
+                    0
+                };
+                if steps <= sat_steps {
+                    saturation = (saturation - steps as f32).max(0.0);
+                } else {
+                    saturation = 0.0;
+                    let lost = steps - sat_steps;
+                    food = food.saturating_sub(lost.min(i32::MAX as u64) as i32);
+                }
+                exhaustion = (f64::from(exhaustion)
+                    - f64::from(MAX_EXHAUSTION) * steps as f64)
+                    .max(0.0) as f32;
+                if exhaustion > MAX_EXHAUSTION {
+                    exhaustion = MAX_EXHAUSTION;
+                }
             } else {
-                food -= 1;
+                while exhaustion > MAX_EXHAUSTION {
+                    exhaustion -= MAX_EXHAUSTION;
+                    if saturation > 0.0 {
+                        saturation = (saturation - 1.0).max(0.0);
+                    } else {
+                        food -= 1;
+                    }
+                }
             }
         }
         if food >= 20 && saturation > f32::MIN_POSITIVE {
@@ -202,7 +240,7 @@ pub fn health_increment(
         return 0.0;
     }
     let mut increment = 0.0;
-    let new_level = (level + held.nutrition).min(MAX_FOOD);
+    let new_level = level.saturating_add(held.nutrition).min(MAX_FOOD);
     if new_level >= 18 && natural_regeneration {
         let new_saturation = (saturation + held.saturation).min(new_level as f32);
         increment = estimated_health(new_level, new_saturation, exhaustion);
@@ -216,10 +254,13 @@ pub fn health_increment(
 
 /// The saturation the held food adds on top of the current one (`HUDOverlayHandler.onRenderFood`).
 pub fn saturation_gained(level: i32, saturation: f32, held: &Food) -> f32 {
-    let new_food = level + held.nutrition;
+    if !saturation.is_finite() || !held.saturation.is_finite() {
+        return 0.0;
+    }
+    let new_food = level.saturating_add(held.nutrition);
     let new_saturation = saturation + held.saturation;
     if new_saturation > new_food as f32 {
-        new_food as f32 - saturation
+        (new_food as f32 - saturation).max(0.0)
     } else {
         held.saturation
     }
@@ -230,7 +271,7 @@ pub fn hunger_icon_range(level: i32, restored: i32) -> Option<(i32, i32, i32)> {
     if restored <= 0 {
         return None;
     }
-    let modified = (level + restored).clamp(0, MAX_FOOD);
+    let modified = level.saturating_add(restored).clamp(0, MAX_FOOD);
     let start = (level / 2).max(0);
     let end = (modified as f32 / 2.0).ceil() as i32;
     Some((start, end, modified))
@@ -238,24 +279,28 @@ pub fn hunger_icon_range(level: i32, restored: i32) -> Option<(i32, i32, i32)> {
 
 /// `drawHealthOverlay`: the first and one-past-last heart, and the ceiling of the health after eating.
 pub fn health_icon_range(health: f32, modified: f32) -> Option<(i32, i32, i32)> {
-    if modified <= health {
+    if !health.is_finite() || !modified.is_finite() || modified <= health {
         return None;
     }
     let fixed = modified.ceil() as i32;
-    let start = (health.ceil() as f64 / 2.0).max(0.0) as i32;
-    let end = (modified / 2.0).ceil().max(0.0) as i32;
+    let start = (health.ceil() as f64 / 2.0).max(0.0).min(i32::MAX as f64) as i32;
+    let end = (modified / 2.0).ceil().max(0.0).min(i32::MAX as f32) as i32;
     Some((start, end, fixed))
 }
 
 /// `drawSaturationOverlay`: the first and one-past-last icon, and the saturation drawn.
 pub fn saturation_icon_range(level: f32, gained: f32) -> Option<(i32, i32, f32)> {
-    if level + gained < 0.0 {
+    if !level.is_finite() || !gained.is_finite() {
         return None;
     }
-    let modified = (level + gained).clamp(0.0, 20.0);
+    let total = level + gained;
+    if total < 0.0 {
+        return None;
+    }
+    let modified = total.clamp(0.0, 20.0);
     let end = (modified / 2.0).ceil() as i32;
     let start = if gained != 0.0 {
-        (level / 2.0).max(0.0) as i32
+        (level / 2.0).max(0.0).min(i32::MAX as f32) as i32
     } else {
         0
     };
@@ -278,19 +323,29 @@ pub fn saturation_outline_u(effective: f32) -> f32 {
 
 /// `drawExhaustionOverlay`: the width, in pixels of the 81 px strip, the exhaustion fills.
 pub fn exhaustion_strip_width(exhaustion: f32) -> f32 {
+    if !exhaustion.is_finite() {
+        return 0.0;
+    }
     let ratio = (exhaustion / MAX_EXHAUSTION).clamp(0.0, 1.0);
     (ratio * STRIP_WIDTH) as i32 as f32
 }
 
 /// White with the alpha `alpha` (0 to 1), as a tint.
 pub fn argb(alpha: f32) -> u32 {
+    if !alpha.is_finite() {
+        return 0x00FF_FFFF;
+    }
     // `ColorHelper.argbFromRGBA`: `Mth.floor(a * 255.0)`, in double precision.
     (((alpha.clamp(0.0, 1.0) as f64 * 255.0).floor() as u32) << 24) | 0x00FF_FFFF
 }
 
 /// The client's own exhaustion count folded into a cycle, when the server has not said.
 pub fn fold_exhaustion(client_value: f32) -> f32 {
-    client_value.rem_euclid(MAX_EXHAUSTION)
+    if client_value.is_finite() {
+        client_value.rem_euclid(MAX_EXHAUSTION)
+    } else {
+        0.0
+    }
 }
 
 /// `DecimalFormat("#.##")`: up to two decimals, none when whole.
@@ -319,6 +374,9 @@ impl JavaRandom {
     }
 
     pub fn next_int(&mut self, bound: i32) -> i32 {
+        if bound <= 1 {
+            return 0;
+        }
         let m = bound - 1;
         let mut u = self.next(31);
         if bound & m == 0 {
@@ -365,8 +423,14 @@ pub fn offsets(hud: &HudState, level: i32, saturation: f32, animate: bool) -> Of
 
     let (mut shake_health, mut shake_food) = (false, false);
     if animate {
-        shake_food = saturation <= 0.0 && hud.tick.rem_euclid(level * 3 + 1) == 0;
-        shake_health = hud.health.ceil() <= 4.0;
+        // The divisor is positive and the remainder is taken in 64 bits: no overflow and no
+        // `rem_euclid` panic, even for an absurd food level or tick.
+        let divisor = i64::from(level) * 3 + 1;
+        let divisor = if divisor > 0 { divisor } else { 1 };
+        shake_food = saturation.is_finite()
+            && saturation <= 0.0
+            && i64::from(hud.tick).rem_euclid(divisor) == 0;
+        shake_health = hud.health.is_finite() && hud.health.ceil() <= 4.0;
     }
     let mut random = JavaRandom::new(i64::from(hud.tick.wrapping_mul(312_871)));
 
@@ -464,6 +528,11 @@ impl Track {
 
     /// One client tick, with the game's own food values of the local player.
     pub fn step(&mut self, level: i32, saturation: f32, count: f32) {
+        // A broken input drops the estimate; `saturation_shown` then uses the game's value.
+        if !saturation.is_finite() || !count.is_finite() {
+            self.forget();
+            return;
+        }
         if !self.valid {
             *self = Self {
                 valid: true,
@@ -480,7 +549,23 @@ impl Track {
         let delta = count - self.last_count;
         self.last_count = count;
         if delta > 0.0 {
-            self.exhaustion += delta;
+            let total = self.exhaustion + delta;
+            if total.is_finite() {
+                // Pay a whole number of cycles at once: a huge jump cannot spin the loop.
+                let cycles = (total / MAX_EXHAUSTION).floor();
+                if cycles > 0.0 {
+                    self.saturation = (self.saturation - cycles).max(0.0);
+                    self.exhaustion = total - cycles * MAX_EXHAUSTION;
+                    if !(0.0..MAX_EXHAUSTION).contains(&self.exhaustion) {
+                        self.exhaustion = total.rem_euclid(MAX_EXHAUSTION);
+                    }
+                } else {
+                    self.exhaustion = total;
+                }
+            } else {
+                self.exhaustion = 0.0;
+                self.saturation = 0.0;
+            }
         }
 
         // The game sends the food level and the saturation when the level moves or the saturation
@@ -491,15 +576,12 @@ impl Track {
             saturation <= 0.0 && self.last_saturation > 0.0 && level == self.last_food;
         if food_dropped || saturation_ran_out {
             self.exhaustion = 0.0;
-        } else {
-            while self.exhaustion >= MAX_EXHAUSTION {
-                self.exhaustion -= MAX_EXHAUSTION;
-                self.saturation = (self.saturation - 1.0).max(0.0);
-            }
         }
 
         // A saturation the game sent is exact.
         if saturation != self.last_saturation || level != self.last_food {
+            self.saturation = saturation;
+        } else if !self.saturation.is_finite() || self.saturation < 0.0 {
             self.saturation = saturation;
         }
         self.last_food = level;
@@ -552,7 +634,8 @@ pub struct Bars {
 
 /// The hunger row, None when the food restores nothing.
 pub fn hunger_bars(nutrition: i32) -> Option<Bars> {
-    let mut icons = (nutrition.abs() as f32 / 2.0).ceil() as i32;
+    let amount = i64::from(nutrition).unsigned_abs();
+    let mut icons = ((amount + 1) / 2).min(i32::MAX as u64) as i32;
     let mut note = None;
     if icons > 10 {
         note = Some(if nutrition < 0 { -icons } else { icons });
@@ -567,7 +650,7 @@ pub fn hunger_bars(nutrition: i32) -> Option<Bars> {
 
 /// Whether hunger icon `i` (counted from the right) is the half one.
 pub fn hunger_icon_is_half(nutrition: i32, i: i32, has_note: bool) -> bool {
-    !has_note && nutrition.abs() - 1 == i * 2
+    !has_note && i64::from(nutrition).abs() - 1 == i64::from(i) * 2
 }
 
 /// The saturation row; a zero or oversized saturation is one icon and a note (zero prints `x0`).
@@ -1538,6 +1621,135 @@ mod tests {
         assert_eq!(parse_food(Some(&empty), None), None);
         let no_nutrition = Tag::compound([("saturation", Tag::Double(f64::to_bits(2.4)))]);
         assert_eq!(parse_food(Some(&no_nutrition), None), None);
+    }
+
+    #[test]
+    fn saturation_zero_draws_nothing_and_keeps_the_x0_tooltip_row() {
+        assert_eq!(saturation_bars(0.0), Bars { icons: 1, note: Some(0) });
+        assert_eq!(saturation_icon_range(0.0, 0.0), Some((0, 0, 0.0)));
+        // A food with no saturation still uses the row path (one icon and x0 above).
+        assert_eq!(saturation_cell(0.0, 0), 4);
+    }
+
+    #[test]
+    fn a_very_high_or_broken_saturation_stays_bounded() {
+        // Very high: the overlay caps at ten icons, the tooltip at one icon and a note.
+        assert_eq!(saturation_icon_range(0.0, 1_000_000.0), Some((0, 10, 20.0)));
+        assert_eq!(saturation_icon_range(5.0, 1_000_000.0), Some((2, 10, 20.0)));
+        assert_eq!(saturation_icon_range(f32::MAX, f32::MAX).map(|r| r.1), Some(10));
+        let bars = saturation_bars(1_000_000.0);
+        assert_eq!((bars.icons, bars.note), (1, Some(500_000)));
+        let bars = saturation_bars(f32::MAX);
+        assert_eq!(bars.icons, 1);
+        assert!(bars.note.is_some());
+        // Non-finite values draw no overlay and a non-finite component reads as none.
+        assert_eq!(saturation_icon_range(f32::NAN, 0.0), None);
+        assert_eq!(saturation_icon_range(0.0, f32::INFINITY), None);
+        assert_eq!(saturation_bars(f32::NAN).icons, 1);
+        let bad = Tag::compound([
+            ("nutrition", Tag::Int(4)),
+            ("saturation", Tag::Double(f64::to_bits(f64::NAN))),
+        ]);
+        let got = parse_food(Some(&bad), None).expect("nutrition is still present");
+        assert_eq!(got.saturation, 0.0);
+        // The preview gain stays finite and non-negative.
+        let held = Food {
+            nutrition: 4,
+            saturation: 2.4,
+            always: false,
+            rotten: false,
+            regeneration: 0.0,
+        };
+        assert_eq!(saturation_gained(i32::MAX, 5.0, &held), 2.4);
+        assert_eq!(saturation_gained(20, f32::NAN, &held), 0.0);
+    }
+
+    #[test]
+    fn a_huge_exhaustion_or_food_level_does_not_spin_or_panic() {
+        // A bad exhaustion must finish at once and stay finite.
+        let health = estimated_health(20, 5.0, 1e30);
+        assert!(health.is_finite());
+        assert_eq!(health, 0.0, "a huge exhaustion drains the food before healing");
+        assert_eq!(estimated_health(20, 5.0, f32::NAN), 0.0);
+        assert_eq!(estimated_health(20, f32::NAN, 0.0), 0.0);
+        // The ordinary estimation still matches the golden table.
+        let golden = EST
+            .iter()
+            .find(|(food, sat, exh, _)| {
+                *food == 20
+                    && *sat == 5.0_f32.to_bits()
+                    && *exh == 4.0_f32.to_bits()
+            })
+            .expect("golden entry");
+        assert_eq!(estimated_health(20, 5.0, 4.0).to_bits(), golden.3);
+        // Saturating nutrition does not overflow in the previews.
+        let held = Food {
+            nutrition: i32::MAX,
+            saturation: 2.4,
+            always: true,
+            rotten: false,
+            regeneration: 0.0,
+        };
+        assert!(health_increment(10.0, 20.0, 20, 5.0, 0.0, &held, true).is_finite());
+        assert_eq!(hunger_icon_range(20, i32::MAX), Some((10, 10, 20)));
+        assert_eq!(hunger_icon_range(i32::MIN, i32::MAX), Some((0, 0, 0)));
+    }
+
+    #[test]
+    fn extreme_offsets_and_random_bounds_do_not_divide_by_zero_or_overflow() {
+        // 1431655765 * 3 + 1 wraps to zero in 32-bit arithmetic.
+        for level in [1431655765, i32::MIN, i32::MAX, -1, 0, 20] {
+            for tick in [-1, i32::MIN, 0, i32::MAX] {
+                let hud = HudState {
+                    tick,
+                    health: 2.0,
+                    max_health: 20.0,
+                    ..HudState::default()
+                };
+                let got = offsets(&hud, level, 0.0, true);
+                assert_eq!(got.food.len(), 10);
+            }
+        }
+        let hud = HudState { tick: -1, health: f32::NAN, max_health: f32::NAN, ..HudState::default() };
+        assert!(offsets(&hud, 20, 0.0, true).health.is_empty());
+        let mut random = JavaRandom::new(1);
+        assert_eq!(random.next_int(0), 0);
+        assert_eq!(random.next_int(1), 0);
+    }
+
+    #[test]
+    fn the_estimate_ignores_a_broken_saturation_or_count() {
+        let mut track = Track::new();
+        track.step(20, 5.0, 0.0);
+        assert!(track.valid);
+        track.step(20, f32::NAN, 1.0);
+        assert!(!track.valid);
+        track.step(20, 5.0, 0.0);
+        assert!(track.valid);
+        track.step(20, 5.0, f32::INFINITY);
+        assert!(!track.valid);
+        // A huge count jump pays its cycles in bulk instead of looping.
+        track.step(20, 5.0, 0.0);
+        track.step(20, 5.0, 1e30);
+        assert_eq!(track.saturation, 0.0);
+        assert!((0.0..MAX_EXHAUSTION).contains(&track.exhaustion));
+        assert_eq!(fold_exhaustion(f32::NAN), 0.0);
+        assert_eq!(exhaustion_strip_width(f32::NAN), 0.0);
+        assert_eq!(exhaustion_strip_width(f32::INFINITY), 0.0);
+    }
+
+    #[test]
+    fn hunger_bars_handles_the_smallest_and_largest_nutrition() {
+        let min = hunger_bars(i32::MIN).expect("an extreme value still makes one icon");
+        assert_eq!(min.icons, 1);
+        assert!(min.note.is_some());
+        let max = hunger_bars(i32::MAX).expect("an extreme value still makes one icon");
+        assert_eq!((max.icons, max.note), (1, Some(1_073_741_824)));
+        assert_eq!(hunger_bars(0), None);
+        assert_eq!(hunger_bars(-1).map(|b| b.icons), Some(1));
+        assert!(!hunger_icon_is_half(i32::MIN, 0, false));
+        assert!(!hunger_icon_is_half(4, 1, false));
+        assert!(hunger_icon_is_half(3, 1, false));
     }
 
     #[test]

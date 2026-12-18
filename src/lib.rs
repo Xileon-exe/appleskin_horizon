@@ -239,21 +239,16 @@ static IN_WORLD: AtomicBool = AtomicBool::new(false);
 // Food values
 // ---------------------------------------------------------------------------------------------
 
-/// The food values of `stack`, None when it is not food. The components are the stack's own
-/// (`ItemResource::value`: its override, else the item's default, none where it was removed), and
-/// the item's own component (`host.item_default_component`) is read directly by item key, so a
-/// food item added by another mod is read from its `minecraft:food` component too.
+/// The food values of `stack`, None when it is not food. `ItemResource::value` is the effective
+/// stack value: its own component override, none where it was removed with `!id`, else the item's
+/// default from `host.item_default_component` (so a food item added by another mod is read from
+/// its `minecraft:food` component too). No extra fallback: it would bring back a removed component
+/// and read the item default a second time.
 fn food_of(host: &dyn ClientHost, stack: &ItemStack) -> Option<Food> {
     let resource = ItemResource::of(stack);
     let component = |id: &str| -> Option<Tag> {
         let id = ComponentId::new(id)?;
-        // The effective stack value first (its override, its `!` removal, else the item's
-        // default), then the item's component by item key as the fallback when the host has no
-        // effective value, then the stack's own component as the old path.
-        resource
-            .value(host, &id)
-            .or_else(|| host.item_default_component(stack.item(), id.as_str()))
-            .or_else(|| resource.component(&id))
+        resource.value(host, &id)
     };
     parse_food(
         component("minecraft:food").as_ref(),
@@ -303,22 +298,31 @@ fn health_bar(draw: &mut dyn DrawContext) -> (f32, f32) {
 /// The exhaustion as the bar shows it: the server's when the mod told us, else the client's own
 /// estimate (see `Track`), else the game's count folded into a cycle.
 fn exhaustion_shown(client_value: f32) -> f32 {
-    if let Some(sync) = sync_state() {
-        return sync.exhaustion;
+    if let Some(sync) = sync_state()
+        && sync.exhaustion.is_finite()
+    {
+        return sync.exhaustion.max(0.0);
     }
     match track_state() {
-        Some(track) => track.exhaustion,
-        None => fold_exhaustion(client_value),
+        Some(track) if track.exhaustion.is_finite() => track.exhaustion,
+        _ => fold_exhaustion(client_value),
     }
 }
 
 /// The saturation as the bar shows it: the server's, else the estimate, which follows it down as
-/// the exhaustion passes 4 between the packets the game sends.
+/// the exhaustion passes 4 between the packets the game sends. A bad server or estimate value falls
+/// back to the game's own saturation rather than hiding the row.
 fn saturation_shown(client_value: f32) -> f32 {
-    if let Some(sync) = sync_state() {
+    if let Some(sync) = sync_state()
+        && sync.saturation.is_finite()
+        && sync.saturation >= 0.0
+    {
         return sync.saturation;
     }
-    track_state().map_or(client_value, |track| track.saturation)
+    match track_state() {
+        Some(track) if track.saturation.is_finite() && track.saturation >= 0.0 => track.saturation,
+        _ => client_value,
+    }
 }
 
 /// Whether the values shown are estimates: no mod on the server.
@@ -353,7 +357,10 @@ fn draw_saturation(
     let Some((start, end, modified)) = saturation_icon_range(level, gained) else {
         return;
     };
-    for i in start..end {
+    for i in start..end.min(offsets.food.len() as i32) {
+        if i < 0 {
+            continue;
+        }
         let (ox, oy) = offsets.food.get(i as usize).copied().unwrap_or((0, 0));
         let u = saturation_outline_u(modified / 2.0 - i as f32);
         let _ = draw.sprite(
@@ -384,7 +391,10 @@ fn draw_hunger(
     } else {
         (FOOD_EMPTY, FOOD_HALF, FOOD_FULL)
     };
-    for i in start..end {
+    for i in start..end.min(offsets.food.len() as i32) {
+        if i < 0 {
+            continue;
+        }
         let (ox, oy) = offsets.food.get(i as usize).copied().unwrap_or((0, 0));
         let (x, y) = (right + ox as f32, top + oy as f32);
         vanilla_icon(draw, empty, x, y, alpha * 0.25);
@@ -412,7 +422,10 @@ fn draw_health(
     } else {
         (HEART_CONTAINER, HEART_HALF, HEART_FULL)
     };
-    for i in start..end {
+    for i in start..end.min(offsets.health.len() as i32) {
+        if i < 0 {
+            continue;
+        }
         let (ox, oy) = offsets.health.get(i as usize).copied().unwrap_or((0, 0));
         let (x, y) = (left + ox as f32, top + oy as f32);
         vanilla_icon(draw, container, x, y, alpha * 0.25);
@@ -531,6 +544,10 @@ impl Hooks for Mod {
         let mut payloads = r.payload_handlers();
         let mut view = payloads.registrar("1").optional();
         let token = view.play_to_client_typed::<FoodSync>(PayloadId(SYNC_ID.into()), |value, _| {
+            // A broken or foreign payload is ignored; the client's own values stay in use.
+            if !value.exhaustion.is_finite() || !value.saturation.is_finite() {
+                return Ok(());
+            }
             if let Ok(mut state) = SYNC.lock() {
                 let (natural_regeneration, peaceful) = decode_flags(value.flags.0);
                 *state = Some(SyncState {
