@@ -169,7 +169,9 @@ pub fn estimated_health(mut food: i32, mut saturation: f32, mut exhaustion: f32)
     }
     let mut health = 0.0_f32;
     // The game's loop ends on its own; a bound keeps odd values from spinning.
-    for _ in 0..10_000 {
+    // Bounded work: normal values leave in a handful of turns; a pathological tiny saturation
+    // must not spin for thousands of turns inside a frame hook.
+    for _ in 0..1_000 {
         if food < 18 {
             break;
         }

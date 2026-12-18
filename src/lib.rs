@@ -26,8 +26,8 @@ use mod_api::{
     ClientHost, ClientTickPostEvent, DebugEntry, DebugEntryLinesEvent, DebugGroup, DrawContext,
     ComponentId, Flow, GameRuleValue, GuiDraw, GuiLayerPostEvent, GuiLayerPreEvent, Hand,
     HealthHudEvent, Hooks, Identifier, ItemResource, ItemStack, ItemTooltipEvent, PayloadCodec, PayloadId, PlayerLoggedInEvent,
-    RegisterDebugEntriesEvent, RegisterRuntimeSpritesEvent, RegistrationContext, Registrar,
-    RuntimeSprite, ServerHost, ServerTickEvent, SettingSpec, Tag, Text, TextureAtlas, ToClient,
+    PlayerRef, RegisterDebugEntriesEvent, RegisterRuntimeSpritesEvent, RegistrationContext, Registrar,
+    RuntimeSprite, ServerHost, ServerTickEvent, SettingChangedEvent, SettingSpec, Tag, Text, TextureAtlas, ToClient,
     VarInt,
 };
 
@@ -127,16 +127,90 @@ fn settings() -> Vec<SettingSpec> {
 }
 
 /// A survival player: the food bar is drawn for no other (`player.is_creative`, `is_spectator`).
-fn is_survival(host: &dyn ClientHost) -> bool {
-    host.local_player().is_some_and(|player| {
-        !player.is_creative(host).unwrap_or(false) && !player.is_spectator(host).unwrap_or(false)
-    })
+fn survival_player(host: &dyn ClientHost) -> Option<PlayerRef> {
+    let player = host.local_player()?;
+    if player.is_creative(host).unwrap_or(false) || player.is_spectator(host).unwrap_or(false) {
+        return None;
+    }
+    Some(player)
+}
+
+/// The settings read once and kept in the guest: a hook must not read files or cross into the
+/// host for every setting on every frame. `setting_changed` clears the cache.
+#[derive(Clone, Copy)]
+struct Settings {
+    enable_mod: bool,
+    tooltip: bool,
+    tooltip_always: bool,
+    numbers: bool,
+    hud_values: bool,
+    hud_offhand: bool,
+    hud_health: bool,
+    hud_exhaustion: bool,
+    hud_saturation: bool,
+    vanilla_animations: bool,
+    debug: bool,
+    flash_alpha: f32,
+}
+
+static SETTINGS: Mutex<Option<Settings>> = Mutex::new(None);
+
+fn read_settings(host: &dyn ClientHost) -> Settings {
+    let toggle = |key: &str| host.setting_bool(key).unwrap_or(true);
+    Settings {
+        enable_mod: toggle(ENABLE_MOD),
+        tooltip: toggle(SHOW_FOOD_VALUES_IN_TOOLTIP),
+        tooltip_always: toggle(SHOW_FOOD_VALUES_IN_TOOLTIP_ALWAYS),
+        numbers: toggle(SHOW_NUMBERS_IN_TOOLTIP),
+        hud_values: toggle(SHOW_FOOD_VALUES_HUD_OVERLAY),
+        hud_offhand: toggle(SHOW_FOOD_VALUES_HUD_OVERLAY_WHEN_OFFHAND),
+        hud_health: toggle(SHOW_FOOD_HEALTH_HUD_OVERLAY),
+        hud_exhaustion: toggle(SHOW_FOOD_EXHAUSTION_HUD_UNDERLAY),
+        hud_saturation: toggle(SHOW_SATURATION_HUD_OVERLAY),
+        vanilla_animations: toggle(SHOW_VANILLA_ANIMATIONS_OVERLAY),
+        debug: toggle(SHOW_FOOD_DEBUG_INFO),
+        flash_alpha: host.setting_f64(MAX_HUD_OVERLAY_FLASH_ALPHA).unwrap_or(0.65) as f32,
+    }
+}
+
+fn current_settings(host: &dyn ClientHost) -> Settings {
+    if let Ok(guard) = SETTINGS.lock() {
+        if let Some(s) = *guard {
+            return s;
+        }
+    }
+    let s = read_settings(host);
+    if let Ok(mut guard) = SETTINGS.lock() {
+        *guard = Some(s);
+    }
+    s
+}
+
+fn forget_settings() {
+    if let Ok(mut guard) = SETTINGS.lock() {
+        *guard = None;
+    }
 }
 
 /// A toggle's value, on when the game cannot say; every toggle but the master switch is off while
 /// the master switch is.
 fn on(host: &dyn ClientHost, key: &str) -> bool {
-    host.setting_bool(key).unwrap_or(true) && (key == ENABLE_MOD || on(host, ENABLE_MOD))
+    let s = current_settings(host);
+    let value = match key {
+        ENABLE_MOD => true,
+        SHOW_FOOD_VALUES_IN_TOOLTIP => s.tooltip,
+        SHOW_FOOD_VALUES_IN_TOOLTIP_ALWAYS => s.tooltip_always,
+        SHOW_NUMBERS_IN_TOOLTIP => s.numbers,
+        SHOW_FOOD_VALUES_HUD_OVERLAY => s.hud_values,
+        SHOW_FOOD_VALUES_HUD_OVERLAY_WHEN_OFFHAND => s.hud_offhand,
+        SHOW_FOOD_HEALTH_HUD_OVERLAY => s.hud_health,
+        SHOW_FOOD_EXHAUSTION_HUD_UNDERLAY => s.hud_exhaustion,
+        SHOW_SATURATION_HUD_OVERLAY => s.hud_saturation,
+        SHOW_VANILLA_ANIMATIONS_OVERLAY => s.vanilla_animations,
+        SHOW_FOOD_DEBUG_INFO => s.debug,
+        _ => true,
+    };
+    value && (key == ENABLE_MOD || s.enable_mod)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -235,6 +309,109 @@ fn held_food() -> Option<Food> {
 /// Whether the client has a world: cleared on leaving it.
 static IN_WORLD: AtomicBool = AtomicBool::new(false);
 
+/// The last health estimate, kept while its inputs do not change: the HUD asks every frame, the
+/// values change only when the player eats, heals or spends exhaustion.
+#[derive(Clone, Copy, PartialEq)]
+struct EstimateKey {
+    health: u32,
+    max_health: u32,
+    level: i32,
+    saturation: u32,
+    exhaustion: u32,
+    nutrition: i32,
+    food_saturation: u32,
+    always: bool,
+    rotten: bool,
+    regeneration: u32,
+    natural_regeneration: bool,
+}
+
+static ESTIMATE: Mutex<Option<(EstimateKey, f32)>> = Mutex::new(None);
+
+fn cached_health_increment(
+    health: f32,
+    max_health: f32,
+    level: i32,
+    saturation: f32,
+    exhaustion: f32,
+    held: &Food,
+    natural_regeneration: bool,
+) -> f32 {
+    let key = EstimateKey {
+        health: health.to_bits(),
+        max_health: max_health.to_bits(),
+        level,
+        saturation: saturation.to_bits(),
+        exhaustion: exhaustion.to_bits(),
+        nutrition: held.nutrition,
+        food_saturation: held.saturation.to_bits(),
+        always: held.always,
+        rotten: held.rotten,
+        regeneration: held.regeneration.to_bits(),
+        natural_regeneration,
+    };
+    if let Ok(guard) = ESTIMATE.lock() {
+        if let Some((last, value)) = *guard {
+            if last == key {
+                return value;
+            }
+        }
+    }
+    let value = health_increment(
+        health,
+        max_health,
+        level,
+        saturation,
+        exhaustion,
+        held,
+        natural_regeneration,
+    );
+    if let Ok(mut guard) = ESTIMATE.lock() {
+        *guard = Some((key, value));
+    }
+    value
+}
+
+/// The last icon offsets, kept while their inputs do not change. The tick only matters while the
+/// bar shakes, so frames between two ticks reuse the same offsets.
+#[derive(Clone, Copy, PartialEq)]
+struct OffsetsKey {
+    tick: i32,
+    health: u32,
+    max_health: u32,
+    absorption: u32,
+    level: i32,
+    saturation: u32,
+    animate: bool,
+}
+
+static OFFSETS: Mutex<Option<(OffsetsKey, Offsets)>> = Mutex::new(None);
+
+fn cached_offsets(hud: &HudState, level: i32, saturation: f32, animate: bool) -> Offsets {
+    let shakes = animate && (saturation <= 0.0 || hud.health.ceil() <= 4.0);
+    let key = OffsetsKey {
+        tick: if shakes { hud.tick } else { 0 },
+        health: hud.health.to_bits(),
+        max_health: hud.max_health.to_bits(),
+        absorption: hud.absorption.to_bits(),
+        level,
+        saturation: saturation.to_bits(),
+        animate,
+    };
+    if let Ok(guard) = OFFSETS.lock() {
+        if let Some((last, value)) = guard.as_ref() {
+            if *last == key {
+                return value.clone();
+            }
+        }
+    }
+    let value = offsets(hud, level, saturation, animate);
+    if let Ok(mut guard) = OFFSETS.lock() {
+        *guard = Some((key, value.clone()));
+    }
+    value
+}
+
 // ---------------------------------------------------------------------------------------------
 // Food values
 // ---------------------------------------------------------------------------------------------
@@ -250,15 +427,14 @@ fn food_of(host: &dyn ClientHost, stack: &ItemStack) -> Option<Food> {
         let id = ComponentId::new(id)?;
         resource.value(host, &id)
     };
-    parse_food(
-        component("minecraft:food").as_ref(),
-        component("minecraft:consumable").as_ref(),
-    )
+    // Most items are not food: do not read `minecraft:consumable` for them.
+    let food = component("minecraft:food")?;
+    let consumable = component("minecraft:consumable");
+    parse_food(Some(&food), consumable.as_ref())
 }
 
 /// The food in `hand`, None for an empty hand or one that holds no food.
-fn hand_food(host: &dyn ClientHost, hand: Hand) -> Option<Food> {
-    let player = host.local_player()?;
+fn hand_food(host: &dyn ClientHost, player: PlayerRef, hand: Hand) -> Option<Food> {
     let living = host.living(player.entity())?;
     let stack = living.hand_item(host, hand)?;
     food_of(host, &stack)
@@ -266,12 +442,13 @@ fn hand_food(host: &dyn ClientHost, hand: Hand) -> Option<Food> {
 
 /// `HeldFoodCache.query`: the main hand's food if it can be eaten, else the off hand's when
 /// that is allowed.
-fn query_held(host: &dyn ClientHost, level: i32) -> Option<Food> {
-    let main = hand_food(host, Hand::Main).filter(|f| can_consume(level, f));
-    if main.is_some() || !on(host, SHOW_FOOD_VALUES_HUD_OVERLAY_WHEN_OFFHAND) {
+fn query_held(host: &dyn ClientHost, level: i32, offhand: bool) -> Option<Food> {
+    let player = host.local_player()?;
+    let main = hand_food(host, player, Hand::Main).filter(|f| can_consume(level, f));
+    if main.is_some() || !offhand {
         return main;
     }
-    hand_food(host, Hand::Off).filter(|f| can_consume(level, f))
+    hand_food(host, player, Hand::Off).filter(|f| can_consume(level, f))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -583,6 +760,11 @@ impl Hooks for Mod {
         }
     }
 
+    /// The player changed one of this mod's settings: read them again on the next hook.
+    fn setting_changed(&self, _: &mut dyn ClientHost, _: &mut SettingChangedEvent<'_>) {
+        forget_settings();
+    }
+
     /// At client start: the F3 entry.
     fn register_debug_entries(
         &self,
@@ -671,11 +853,9 @@ impl Hooks for Mod {
             forget_track();
         }
 
-        let held = if on(host, SHOW_FOOD_VALUES_HUD_OVERLAY)
-            || on(host, SHOW_SATURATION_HUD_OVERLAY)
-            || on(host, SHOW_FOOD_HEALTH_HUD_OVERLAY)
-        {
-            query_held(host, level)
+        let s = current_settings(host);
+        let held = if s.enable_mod && (s.hud_values || s.hud_saturation || s.hud_health) {
+            query_held(host, level, s.hud_offhand)
         } else {
             None
         };
@@ -683,10 +863,7 @@ impl Hooks for Mod {
             *slot = held;
         }
         match held {
-            Some(_) => {
-                let max = host.setting_f64(MAX_HUD_OVERLAY_FLASH_ALPHA).unwrap_or(0.65) as f32;
-                tick_flash(max);
-            }
+            Some(_) => tick_flash(s.flash_alpha),
             None => reset_flash(),
         }
     }
@@ -696,11 +873,13 @@ impl Hooks for Mod {
         if event.layer != PLAYER_HEALTH_LAYER
             || !on(host, SHOW_FOOD_EXHAUSTION_HUD_UNDERLAY)
             || hud_state().vehicle_hearts > 0
-            || !is_survival(host)
         {
             return Flow::Continue;
         }
-        let Some(food) = host.local_player().and_then(|player| player.food(host)) else {
+        let Some(player) = survival_player(host) else {
+            return Flow::Continue;
+        };
+        let Some(food) = player.food(host) else {
             return Flow::Continue;
         };
         let (right, top) = food_bar(&mut *event.draw);
@@ -711,26 +890,30 @@ impl Hooks for Mod {
     /// After the health rows are drawn (`onRenderFood` and `onRenderHealth`): the saturation, and
     /// what the held food would give, as hunger, saturation and health.
     fn gui_layer_post(&self, host: &dyn ClientHost, event: &mut GuiLayerPostEvent<'_>) {
-        if event.layer != PLAYER_HEALTH_LAYER || !is_survival(host) {
+        if event.layer != PLAYER_HEALTH_LAYER {
             return;
         }
-        let show_saturation = on(host, SHOW_SATURATION_HUD_OVERLAY);
-        let show_values = on(host, SHOW_FOOD_VALUES_HUD_OVERLAY);
-        let show_health = on(host, SHOW_FOOD_HEALTH_HUD_OVERLAY);
+        let s = current_settings(host);
+        let show_saturation = s.enable_mod && s.hud_saturation;
+        let show_values = s.enable_mod && s.hud_values;
+        let show_health = s.enable_mod && s.hud_health;
         if !(show_saturation || show_values || show_health) {
             return;
         }
-        let Some(food) = host.local_player().and_then(|player| player.food(host)) else {
+        let Some(player) = survival_player(host) else {
+            return;
+        };
+        let Some(food) = player.food(host) else {
             return;
         };
         let hud = hud_state();
         let saturation = saturation_shown(food.saturation);
         let exhaustion = exhaustion_shown(food.exhaustion);
-        let offsets = offsets(
+        let offsets = cached_offsets(
             &hud,
             food.level,
             saturation,
-            on(host, SHOW_VANILLA_ANIMATIONS_OVERLAY),
+            s.enable_mod && s.vanilla_animations,
         );
         let held = held_food();
         let flash = flash_alpha();
@@ -773,7 +956,7 @@ impl Hooks for Mod {
             && !hud.harmed
             && !hud.regeneration
         {
-            let increment = health_increment(
+            let increment = cached_health_increment(
                 hud.health,
                 hud.max_health,
                 food.level,
@@ -801,8 +984,9 @@ impl Hooks for Mod {
 
     /// A food's tooltip: what it gives, as icons, always or with SHIFT held (`onItemTooltip`).
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
-        let always = on(host, SHOW_FOOD_VALUES_IN_TOOLTIP_ALWAYS);
-        let with_shift = on(host, SHOW_FOOD_VALUES_IN_TOOLTIP) && host.modifiers().shift();
+        let s = current_settings(host);
+        let always = s.enable_mod && s.tooltip_always;
+        let with_shift = s.enable_mod && s.tooltip && host.modifiers().shift();
         if !(always || with_shift) {
             return;
         }
@@ -820,7 +1004,7 @@ impl Hooks for Mod {
         };
         event.lines.push((hunger, u32::MAX));
         event.lines.push((saturation_row(&food), u32::MAX));
-        if !on(host, SHOW_NUMBERS_IN_TOOLTIP) {
+        if !(s.enable_mod && s.numbers) {
             return;
         }
         // The same values as numbers under the icons: the hunger in green, the saturation in gold.
