@@ -1,0 +1,26 @@
+name: publish-epoch
+on:
+  push:
+    branches: [ci/publish-epoch-820009]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download and verify
+        run: |
+          curl -fsSL -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" -o appleskin_plus.hmod "https://tmpfiles.org/dl/1797588699.88aaabc837622bcc/woAqBHwdaOPY/appleskin_plus.hmod"
+          echo "8200091106401f0ee9812380567ca266f63b23860130b9fb7e0b94e801498a20  appleskin_plus.hmod" | sha256sum -c -
+      - name: Push artifact
+        run: |
+          git config user.name "Xileon-exe"
+          git config user.email "193354266+Xileon-exe@users.noreply.github.com"
+          git checkout -B artifacts-1.1.4-7ec3f5b
+          git rm -rf .github/workflows || true
+          git add -f appleskin_plus.hmod
+          git commit -m "AppleSkin + 1.1.4: build for Nightly 2026-12-13 (7ec3f5b)"
+          git push --force origin artifacts-1.1.4-7ec3f5b
