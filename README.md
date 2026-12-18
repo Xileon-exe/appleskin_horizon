@@ -7,7 +7,7 @@
 [![Horizon](https://img.shields.io/badge/Horizon-26.3-2cc4d6?style=flat-square)](https://github.com/horizon-rust/horizon)
 [![Minecraft](https://img.shields.io/badge/Minecraft-Java%2026.3-62b47a?style=flat-square)](https://www.minecraft.net)
 [![Nightly](https://img.shields.io/badge/nightly-2026--12--20%20c666da0-8957e5?style=flat-square)](#install)
-[![Version](https://img.shields.io/badge/version-1.1.5-2cc4d6?style=flat-square)](https://github.com/Xileon-exe/appleskin_horizon/releases)
+[![Version](https://img.shields.io/badge/version-1.1.6-2cc4d6?style=flat-square)](https://github.com/Xileon-exe/appleskin_horizon/releases)
 [![Licence](https://img.shields.io/badge/licence-Unlicense-blue?style=flat-square)](LICENSE)
 
 **Saturation, exhaustion, held-food previews, estimated health and food tooltips for the Horizon client.**
@@ -33,7 +33,7 @@ The food you hold is previewed as a pulsing set of hunger and saturation icons, 
 
 ### In tooltips
 
-Every food item can show its hunger, its saturation and its effect in its tooltip, with the mod's own icon rows. An option shows the values as numbers instead. Choose always, or only while `SHIFT` is held.
+Every food item can show its hunger, its saturation and its effect in its tooltip, with the mod's own icon rows. An option adds the values as numbers below the icons. Choose always, or only while `SHIFT` is held.
 
 ### On the debug screen
 
@@ -41,13 +41,19 @@ The F3 screen gains a compact `hunger, sat, exh` line, so you can read the exact
 
 ## Why this port
 
-- **The stack's own values.** The tooltip and the held-food preview read the food component of the stack that is shown, and fall back to the item's default values only when the stack carries none, which is what the original does.
+- **The stack's own values.** The tooltip and both hands use the stack’s `minecraft:food` component. An explicit removal disables the food preview. A stack with food can show a preview even if the base item is a stick. The mod only displays information. The game still decides whether the item can be eaten.
 - **The original's ten settings and defaults.** Each one keeps the original's name, default and tooltip, and its label is translated: 25 language files ship in the package.
 - **The HUD follows the game.** The overlays are HUD layers placed from the hunger bar's own position, so another mod that moves the bar moves the overlays with it.
 - **Optional server channel.** With the mod on both sides, a payload channel (`appleskin:food_sync`) carries the server's exhaustion, saturation and the two rules the estimate needs. Without it, the client estimates from what the game sends.
-- **Tested.** 42 unit tests cover the food components (vanilla, modded, non-food and missing data), the food maths, the health estimate, the icon offsets, the tooltip payload and the sync messages; they need no game.
+- **Tested.** 52 unit tests cover the food components (vanilla, modded, non-food and missing data), the food maths, the health estimate, the icon offsets, the tooltip payload and the sync messages. They run without the game.
 
-Known limit: an item whose food values a data pack or another mod changed can still show its default values in the tooltip and the preview.
+### Modified stacks on Nightly `c666da0`
+
+Horizon can drop `minecraft:food` when sending an inventory stack to the client, even in single player. AppleSkin Plus 1.1.6 asks the integrated server for the food values of the held stacks and the hovered menu slot over two optional channels (`appleskin:query_food` and `appleskin:stack_food`). The client checks the slot, item and count before using the reply. Values refresh on selection changes and every four client ticks, so a change to the same stack can take a moment to appear.
+
+If the server lacks these channels or the screen has no accessible menu slot, the mod uses the components Horizon supplies and then the item defaults. It cannot recover an override missing from both sources.
+
+To check this in survival, compare a plain apple with `/give @s minecraft:apple[minecraft:food={nutrition:9,saturation:18.0f}]`. With numbers enabled the tooltips should show `+4 / +2.4` and `+9 / +18`. Starting at 12 hunger, the previews should reach 16 and 20 respectively. Saturation cannot exceed the resulting hunger level.
 
 ## Install
 
@@ -67,7 +73,7 @@ Open **Options → Mods → AppleSkin Plus** in game. Every toggle is on by defa
 | Enable AppleSkin | On | Turns the mod off completely, overlays and tooltips included. |
 | Show food values in tooltip | On | Shows the food values while `SHIFT` is held. |
 | Always show food values in tooltip | On | Shows the food values without holding `SHIFT`. |
-| Show hunger and saturation as numbers | Off | Writes the values as numbers instead of the icon rows. |
+| Show hunger and saturation as numbers | Off | Adds numbers below the icon rows. |
 | Show saturation overlay | On | Draws saturation over the hunger bar. |
 | Show hunger restored from held food | On | Previews the hunger the held food would restore. |
 | Show overlays for food in off-hand | On | Allows the preview when the food is in the off hand. |
@@ -95,7 +101,7 @@ Some servers disallow HUD mods and may treat this one as a cheat: check their ru
 cargo horizon-mod build --wasm
 ```
 
-This writes `target/horizon-mod/appleskin_plus.hmod`. `cargo horizon-mod check` builds it for the host and for `wasm32` and reports what it uses of the API. `cargo test` runs the 42 unit tests; they need no game and no host.
+This writes `target/horizon-mod/appleskin_plus.hmod`. `cargo horizon-mod check` builds it for the host and for `wasm32` and reports what it uses of the API. `cargo test` runs the 52 unit tests using the SDK test host.
 
 The build is pinned to Horizon `c666da0`. To follow a newer Nightly, update the SDK pin in `Cargo.toml` (`[package.metadata.horizon]`) and the `sha512` in `horizon-mod.toml` after the rebuild, then run `cargo horizon-mod check` again.
 
@@ -103,6 +109,7 @@ The build is pinned to Horizon `c666da0`. To follow a newer Nightly, update the 
 
 ```text
 src/lib.rs     the hooks: HUD layers, tooltips, the F3 line and the settings
+src/stack_food.rs   stack components and optional server queries
 src/logic.rs   pure rules: food maths, the health estimate, the icon offsets
 assets/appleskin/  the HUD sheet, the tooltip icons and the settings text (25 files)
 horizon-mod.toml   mod manifest and the package pin

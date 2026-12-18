@@ -15,6 +15,7 @@
 //! (`cargo test`) comparing them with values computed by the original AppleSkin code.
 mod icons_data;
 mod logic;
+mod stack_food;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -24,17 +25,17 @@ use mod_api::client::hud_layout::HeartKind;
 use mod_api::text::{TextContent, TextObject, TextStyle};
 use mod_api::{
     ClientHost, ClientTickPostEvent, DebugEntry, DebugEntryLinesEvent, DebugGroup, DrawContext,
-    ComponentId, Flow, GameRuleValue, GuiDraw, GuiLayerPostEvent, GuiLayerPreEvent, Hand,
-    HealthHudEvent, Hooks, Identifier, ItemResource, ItemStack, ItemTooltipEvent, PayloadCodec, PayloadId, PlayerLoggedInEvent,
+    ClientDisconnectingEvent, Flow, GameRuleValue, GuiDraw, GuiLayerPostEvent, GuiLayerPreEvent,
+    HealthHudEvent, Hooks, Identifier, ItemTooltipEvent, PayloadCodec, PayloadId, PlayerLoggedInEvent,
     PlayerRef, RegisterDebugEntriesEvent, RegisterRuntimeSpritesEvent, RegistrationContext, Registrar,
-    RuntimeSprite, ServerHost, ServerTickEvent, SettingChangedEvent, SettingSpec, Tag, Text, TextureAtlas, ToClient,
+    RuntimeSprite, ServerHost, ServerTickEvent, SettingChangedEvent, SettingSpec, Text, TextureAtlas, ToClient,
     VarInt,
 };
 
 use crate::logic::{
-    argb, can_consume, decode_flags, exhaustion_strip_width, fold_exhaustion, health_icon_range,
+    argb, decode_flags, exhaustion_strip_width, fold_exhaustion, health_icon_range,
     health_increment, hunger_bars, hunger_icon_is_half, hunger_icon_range, needs_send, offsets,
-    parse_food, saturation_bars, saturation_cell, saturation_gained, saturation_icon_range,
+    saturation_bars, saturation_cell, saturation_gained, saturation_icon_range,
     saturation_outline_u, sync_flags, up_to_two_decimals, Flash, Food, HudState, Offsets, Track,
     ICON, MAX_EXHAUSTION, MAX_FOOD,
 };
@@ -138,6 +139,7 @@ fn survival_player(host: &dyn ClientHost) -> Option<PlayerRef> {
 /// The settings read once and kept in the guest: a hook must not read files or cross into the
 /// host for every setting on every frame. `setting_changed` clears the cache.
 #[derive(Clone, Copy)]
+#[cfg_attr(test, derive(Default))]
 struct Settings {
     enable_mod: bool,
     tooltip: bool,
@@ -161,7 +163,7 @@ fn read_settings(host: &dyn ClientHost) -> Settings {
         enable_mod: toggle(ENABLE_MOD),
         tooltip: toggle(SHOW_FOOD_VALUES_IN_TOOLTIP),
         tooltip_always: toggle(SHOW_FOOD_VALUES_IN_TOOLTIP_ALWAYS),
-        numbers: toggle(SHOW_NUMBERS_IN_TOOLTIP),
+        numbers: host.setting_bool(SHOW_NUMBERS_IN_TOOLTIP).unwrap_or(false),
         hud_values: toggle(SHOW_FOOD_VALUES_HUD_OVERLAY),
         hud_offhand: toggle(SHOW_FOOD_VALUES_HUD_OVERLAY_WHEN_OFFHAND),
         hud_health: toggle(SHOW_FOOD_HEALTH_HUD_OVERLAY),
@@ -410,45 +412,6 @@ fn cached_offsets(hud: &HudState, level: i32, saturation: f32, animate: bool) ->
         *guard = Some((key, value.clone()));
     }
     value
-}
-
-// ---------------------------------------------------------------------------------------------
-// Food values
-// ---------------------------------------------------------------------------------------------
-
-/// The food values of `stack`, None when it is not food. `ItemResource::value` is the effective
-/// stack value: its own component override, none where it was removed with `!id`, else the item's
-/// default from `host.item_default_component` (so a food item added by another mod is read from
-/// its `minecraft:food` component too). No extra fallback: it would bring back a removed component
-/// and read the item default a second time.
-fn food_of(host: &dyn ClientHost, stack: &ItemStack) -> Option<Food> {
-    let resource = ItemResource::of(stack);
-    let component = |id: &str| -> Option<Tag> {
-        let id = ComponentId::new(id)?;
-        resource.value(host, &id)
-    };
-    // Most items are not food: do not read `minecraft:consumable` for them.
-    let food = component("minecraft:food")?;
-    let consumable = component("minecraft:consumable");
-    parse_food(Some(&food), consumable.as_ref())
-}
-
-/// The food in `hand`, None for an empty hand or one that holds no food.
-fn hand_food(host: &dyn ClientHost, player: PlayerRef, hand: Hand) -> Option<Food> {
-    let living = host.living(player.entity())?;
-    let stack = living.hand_item(host, hand)?;
-    food_of(host, &stack)
-}
-
-/// `HeldFoodCache.query`: the main hand's food if it can be eaten, else the off hand's when
-/// that is allowed.
-fn query_held(host: &dyn ClientHost, level: i32, offhand: bool) -> Option<Food> {
-    let player = host.local_player()?;
-    let main = hand_food(host, player, Hand::Main).filter(|f| can_consume(level, f));
-    if main.is_some() || !offhand {
-        return main;
-    }
-    hand_food(host, player, Hand::Off).filter(|f| can_consume(level, f))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -737,6 +700,7 @@ impl Hooks for Mod {
             Ok(())
         });
         let _ = SYNC_TOKEN.set(token);
+        stack_food::register(&mut view);
     }
 
     /// Before each atlas build: AppleSkin's icons, as GUI sprites of the mod.
@@ -822,13 +786,17 @@ impl Hooks for Mod {
         None
     }
 
+    fn client_disconnecting(&self, _: &dyn ClientHost, _: &mut ClientDisconnectingEvent) {
+        stack_food::reset();
+    }
+
     /// Once a client tick (`onClientTick`): the held food, and the flash's wave.
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
-        let host: &dyn ClientHost = &*host;
-        let food = host.local_player().and_then(|player| player.food(host));
-        let Some(food) = food else {
+        let local = host.local_player().and_then(|p| Some((p, p.food(host)?)));
+        let Some((player, food)) = local else {
             // Out of a world: the next one starts with nothing from the last.
             if IN_WORLD.swap(false, Ordering::Relaxed) {
+                stack_food::reset();
                 forget_track();
                 if let Ok(mut s) = SYNC.lock() {
                     *s = None;
@@ -854,11 +822,14 @@ impl Hooks for Mod {
         }
 
         let s = current_settings(host);
-        let held = if s.enable_mod && (s.hud_values || s.hud_saturation || s.hud_health) {
-            query_held(host, level, s.hud_offhand)
-        } else {
-            None
-        };
+        let held = stack_food::tick(
+            host,
+            player,
+            level,
+            s.enable_mod && (s.hud_values || s.hud_saturation || s.hud_health),
+            s.hud_offhand,
+            s.enable_mod && (s.tooltip_always || s.tooltip),
+        );
         if let Ok(mut slot) = HELD.lock() {
             *slot = held;
         }
@@ -986,23 +957,16 @@ impl Hooks for Mod {
     fn item_tooltip(&self, host: &dyn ClientHost, event: &mut ItemTooltipEvent<'_>) {
         let s = current_settings(host);
         let always = s.enable_mod && s.tooltip_always;
-        let with_shift = s.enable_mod && s.tooltip && host.modifiers().shift();
-        if !(always || with_shift) {
+        if !(always || (s.enable_mod && s.tooltip && host.modifiers().shift())) {
             return;
         }
-        let Some(food) = food_of(host, event.stack) else {
+        let Some(food) = stack_food::tooltip(host, event.stack) else {
             return;
         };
-        // The same food the icons would show: one that restores nothing gets no line at all.
-        if hunger_bars(food.nutrition).is_none() {
-            return;
+        // Zero nutrition can still carry saturation or an effect.
+        if let Some(hunger) = hunger_row(&food) {
+            event.lines.push((hunger, u32::MAX));
         }
-        // The icons, as AppleSkin draws them. The numbers are an addition: they never replace
-        // the icons, and with the option off no number is written at all.
-        let Some(hunger) = hunger_row(&food) else {
-            return;
-        };
-        event.lines.push((hunger, u32::MAX));
         event.lines.push((saturation_row(&food), u32::MAX));
         if !(s.enable_mod && s.numbers) {
             return;

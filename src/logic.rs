@@ -21,7 +21,7 @@ pub const STRIP_WIDTH: f32 = 81.0;
 // ---------------------------------------------------------------------------------------------
 
 /// What a food item gives when eaten (`FoodProperties` and the effects of its `Consumable`).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, mod_api::PayloadCodec)]
 pub struct Food {
     pub nutrition: i32,
     pub saturation: f32,
