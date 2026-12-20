@@ -6,8 +6,8 @@
 
 [![Horizon](https://img.shields.io/badge/Horizon-26.3-2cc4d6?style=flat-square)](https://github.com/horizon-rust/horizon)
 [![Minecraft](https://img.shields.io/badge/Minecraft-Java%2026.3-62b47a?style=flat-square)](https://www.minecraft.net)
-[![Nightly](https://img.shields.io/badge/nightly-2026--12--13%207ec3f5b-8957e5?style=flat-square)](#install)
-[![Version](https://img.shields.io/badge/version-1.1.4-2cc4d6?style=flat-square)](https://github.com/Xileon-exe/appleskin_horizon/releases)
+[![Nightly](https://img.shields.io/badge/nightly-2026--12--20%20c666da0-8957e5?style=flat-square)](#install)
+[![Version](https://img.shields.io/badge/version-1.1.5-2cc4d6?style=flat-square)](https://github.com/Xileon-exe/appleskin_horizon/releases)
 [![Licence](https://img.shields.io/badge/licence-Unlicense-blue?style=flat-square)](LICENSE)
 
 **Saturation, exhaustion, held-food previews, estimated health and food tooltips for the Horizon client.**
@@ -56,7 +56,7 @@ Known limit: an item whose food values a data pack or another mod changed can st
 3. Enable **AppleSkin Plus** in **Options → Mods** if it is not already on.
 4. Press **Play**.
 
-The package is compiled against the pinned Nightly, Horizon build `7ec3f5b` (Nightly 2026-12-13). A package built for another build is refused at load time: install the version that names the build you play.
+The package is compiled against the pinned Nightly, Horizon build `c666da0` (Nightly 2026-12-20). A package built for another build is refused at load time: install the version that names the build you play.
 
 ## Settings
 
@@ -97,7 +97,7 @@ cargo horizon-mod build --wasm
 
 This writes `target/horizon-mod/appleskin_plus.hmod`. `cargo horizon-mod check` builds it for the host and for `wasm32` and reports what it uses of the API. `cargo test` runs the 42 unit tests; they need no game and no host.
 
-The build is pinned to Horizon `7ec3f5b`. To follow a newer Nightly, update the SDK pin in `Cargo.toml` (`[package.metadata.horizon]`) and the `sha512` in `horizon-mod.toml` after the rebuild, then run `cargo horizon-mod check` again.
+The build is pinned to Horizon `c666da0`. To follow a newer Nightly, update the SDK pin in `Cargo.toml` (`[package.metadata.horizon]`) and the `sha512` in `horizon-mod.toml` after the rebuild, then run `cargo horizon-mod check` again.
 
 ### Project layout
 
