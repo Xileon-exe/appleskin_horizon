@@ -7,7 +7,7 @@
 [![Horizon](https://img.shields.io/badge/Horizon-26.3-2cc4d6?style=flat-square)](https://github.com/horizon-rust/horizon)
 [![Minecraft](https://img.shields.io/badge/Minecraft-Java%2026.3-62b47a?style=flat-square)](https://www.minecraft.net)
 [![Nightly](https://img.shields.io/badge/nightly-2026--12--20%20c666da0-8957e5?style=flat-square)](#install)
-[![Version](https://img.shields.io/badge/version-1.1.7-2cc4d6?style=flat-square)](https://github.com/Xileon-exe/appleskin_horizon/releases)
+[![Version](https://img.shields.io/badge/version-1.1.8-2cc4d6?style=flat-square)](https://github.com/Xileon-exe/appleskin_horizon/releases)
 [![Licence](https://img.shields.io/badge/licence-Unlicense-blue?style=flat-square)](LICENSE)
 
 **Saturation, exhaustion, held-food previews, estimated health and food tooltips for the Horizon client.**
@@ -45,15 +45,15 @@ The F3 screen gains a compact `hunger, sat, exh` line, so you can read the exact
 - **The original's ten settings and defaults.** Each one keeps the original's name, default and tooltip, and its label is translated: 25 language files ship in the package.
 - **The HUD follows the game.** The overlays are HUD layers placed from the hunger bar's own position, so another mod that moves the bar moves the overlays with it.
 - **Optional server channel.** With the mod on both sides, a payload channel (`appleskin:food_sync`) carries the server's exhaustion, saturation and the two rules the estimate needs. Without it, the client estimates from what the game sends.
-- **Tested.** 58 unit tests cover the food components (vanilla, modded, negative and mixed values, non-food and missing data), the food maths, the health estimate, the icon offsets, the tooltip payload, the creative screen's hovered slot and the sync messages. They run without the game.
+- **Tested.** 62 unit tests cover the food components (vanilla, modded, negative and mixed values, extremes, non-food and missing data), the food maths, the negative-value rules (signs, rounding, loss rows, notes, HUD previews), the health estimate, the icon offsets, the tooltip payload, the creative screen's hovered slot and the sync messages. They run without the game.
 
 ### Modified stacks on Nightly `c666da0`
 
-Horizon can drop `minecraft:food` when sending an inventory stack to the client, even in single player. AppleSkin Plus 1.1.7 asks the integrated server for the food values of the held stacks and the hovered menu slot (survival inventory, container screens, and the creative screen's inventory and hotbar slots) over two optional channels (`appleskin:query_food` and `appleskin:stack_food`). The client checks the slot, item and count before using the reply. Values refresh on selection changes and every four client ticks, so a change to the same stack can take a moment to appear.
+Horizon can drop `minecraft:food` when sending an inventory stack to the client, even in single player. AppleSkin Plus 1.1.8 asks the integrated server for the food values of the held stacks and the hovered menu slot (survival inventory, container screens, and the creative screen's inventory and hotbar slots) over two optional channels (`appleskin:query_food` and `appleskin:stack_food`). The client checks the slot, item and count before using the reply. Values refresh on selection changes and every four client ticks, so a change to the same stack can take a moment to appear.
 
 The creative catalog grid is not a menu slot; its stacks are sent with their components, so the tooltip reads them directly. If the server lacks these channels or the screen has no accessible menu slot, the mod uses the components Horizon supplies and then the item defaults. It cannot recover an override missing from both sources.
 
-To check this, compare a plain apple with `/give @s minecraft:apple[minecraft:food={nutrition:9,saturation:18.0f}]`, in the survival inventory and in the creative screen's Inventory tab. With numbers enabled the tooltips should show `+4 / +2.4` and `+9 / +18`; a stick with a food component shows its own values instead of nothing. Starting at 12 hunger, the previews should reach 16 and 20 respectively. Saturation cannot exceed the resulting hunger level. A food with negative values shows their sign (`-2 / -1`) and a red saturation row.
+To check this, compare a plain apple with `/give @s minecraft:apple[minecraft:food={nutrition:9,saturation:18.0f}]`, in the survival inventory and in the creative screen's Inventory tab. With numbers enabled the tooltips should show `+4 / +2.4` and `+9 / +18`; a stick with a food component shows its own values instead of nothing. Starting at 12 hunger, the previews should reach 16 and 20 respectively. Saturation cannot exceed the resulting hunger level. A food with negative values keeps its sign (`-2 / -1`), shows a white-outline drumstick row for lost hunger and a red saturation row, and keeps a minus sign in the note past ten icons (`x-11`); a tiny loss that rounds to zero prints `-0`.
 
 ## Install
 
@@ -101,7 +101,7 @@ Some servers disallow HUD mods and may treat this one as a cheat: check their ru
 cargo horizon-mod build --wasm
 ```
 
-This writes `target/horizon-mod/appleskin_plus.hmod`. `cargo horizon-mod check` builds it for the host and for `wasm32` and reports what it uses of the API. `cargo test` runs the 58 unit tests using the SDK test host.
+This writes `target/horizon-mod/appleskin_plus.hmod`. `cargo horizon-mod check` builds it for the host and for `wasm32` and reports what it uses of the API. `cargo test` runs the 62 unit tests using the SDK test host.
 
 The build is pinned to Horizon `c666da0`. To follow a newer Nightly, update the SDK pin in `Cargo.toml` (`[package.metadata.horizon]`) and the `sha512` in `horizon-mod.toml` after the rebuild, then run `cargo horizon-mod check` again.
 

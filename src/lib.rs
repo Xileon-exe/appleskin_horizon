@@ -33,11 +33,11 @@ use mod_api::{
 };
 
 use crate::logic::{
-    argb, decode_flags, exhaustion_strip_width, fold_exhaustion, health_icon_range,
-    health_increment, hunger_bars, hunger_icon_is_half, hunger_icon_range, needs_send, offsets,
-    preview_saturation_gain, saturation_bars, saturation_cell, saturation_icon_range,
-    saturation_outline_u, signed_hunger, signed_saturation, sync_flags, up_to_two_decimals, Flash,
-    Food, HudState, Offsets, Track, ICON, MAX_EXHAUSTION, MAX_FOOD,
+    argb, decode_flags, exhaustion_strip_width, health_icon_range, health_increment, hunger_bars,
+    hunger_icon_is_half, hunger_icon_range, needs_send, offsets, preview_saturation_gain,
+    saturation_bars, saturation_cell, saturation_icon_range, saturation_outline_u,
+    shown_exhaustion, shown_saturation, signed_hunger, signed_saturation, sync_flags,
+    up_to_two_decimals, Flash, Food, HudState, Offsets, Track, ICON, MAX_EXHAUSTION, MAX_FOOD,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -74,6 +74,8 @@ const TIP_FOOD_FULL: &str = "hud/food_full";
 const TIP_FOOD_HALF: &str = "hud/food_half";
 const TIP_FOOD_FULL_HUNGER: &str = "hud/food_full_hunger";
 const TIP_FOOD_HALF_HUNGER: &str = "hud/food_half_hunger";
+/// AppleSkin's white outline for a negative hunger row (`FoodOutline.NEGATIVE`).
+const TIP_HUNGER_OUTLINE: &str = "appleskin:gui/tooltip_hunger_outline";
 
 /// The master switch: with it off, no overlay, tooltip or F3 line is drawn (the estimate keeps running).
 const ENABLE_MOD: &str = "enable_mod";
@@ -438,31 +440,22 @@ fn health_bar(draw: &mut dyn DrawContext) -> (f32, f32) {
 /// The exhaustion as the bar shows it: the server's when the mod told us, else the client's own
 /// estimate (see `Track`), else the game's count folded into a cycle.
 fn exhaustion_shown(client_value: f32) -> f32 {
-    if let Some(sync) = sync_state()
-        && sync.exhaustion.is_finite()
-    {
-        return sync.exhaustion.max(0.0);
-    }
-    match track_state() {
-        Some(track) if track.exhaustion.is_finite() => track.exhaustion,
-        _ => fold_exhaustion(client_value),
-    }
+    shown_exhaustion(
+        sync_state().map(|sync| sync.exhaustion),
+        track_state().map(|track| track.exhaustion),
+        client_value,
+    )
 }
 
 /// The saturation as the bar shows it: the server's, else the estimate, which follows it down as
-/// the exhaustion passes 4 between the packets the game sends. A bad server or estimate value falls
-/// back to the game's own saturation rather than hiding the row.
+/// the exhaustion passes 4 between the packets the game sends. A bad value falls back to the next
+/// source; a negative one is kept (it is a real loss, and the overlay draws nothing below zero).
 fn saturation_shown(client_value: f32) -> f32 {
-    if let Some(sync) = sync_state()
-        && sync.saturation.is_finite()
-        && sync.saturation >= 0.0
-    {
-        return sync.saturation;
-    }
-    match track_state() {
-        Some(track) if track.saturation.is_finite() && track.saturation >= 0.0 => track.saturation,
-        _ => client_value,
-    }
+    shown_saturation(
+        sync_state().map(|sync| sync.saturation),
+        track_state().map(|track| track.saturation),
+        client_value,
+    )
 }
 
 /// Whether the values shown are estimates: no mod on the server.
@@ -625,9 +618,11 @@ fn row(icons: Vec<Text>, note_text: Option<String>) -> Text {
 }
 
 /// The hunger row: a drumstick per 2 points, the half one first (AppleSkin draws from the right),
-/// or one icon and "x12" past ten.
+/// or one icon and "x12" past ten. A negative nutrition keeps the row at its magnitude, marked
+/// with the original's negative outline instead of filled drumsticks, and a negative note past ten.
 fn hunger_row(food: &Food) -> Option<Text> {
     let bars = hunger_bars(food.nutrition)?;
+    let negative = food.nutrition < 0;
     let (full, half) = if food.rotten {
         (TIP_FOOD_FULL_HUNGER, TIP_FOOD_HALF_HUNGER)
     } else {
@@ -637,8 +632,12 @@ fn hunger_row(food: &Food) -> Option<Text> {
     let icons: Vec<Text> = (0..bars.icons)
         .rev()
         .map(|i| {
-            let is_half = hunger_icon_is_half(food.nutrition, i, bars.note.is_some());
-            inline_sprite(if is_half { half } else { full })
+            if negative {
+                inline_sprite(TIP_HUNGER_OUTLINE)
+            } else {
+                let is_half = hunger_icon_is_half(food.nutrition, i, bars.note.is_some());
+                inline_sprite(if is_half { half } else { full })
+            }
         })
         .collect();
     Some(row(icons, bars.note.map(|n| format!("x{n}"))))
@@ -719,6 +718,7 @@ impl Hooks for Mod {
             }
         };
         add("icons", icons_data::ICONS_PNG);
+        add("tooltip_hunger_outline", icons_data::TOOLTIP_HUNGER_OUTLINE);
         for (path, png) in icons_data::TOOLTIP_SATURATION {
             add(path, png);
         }

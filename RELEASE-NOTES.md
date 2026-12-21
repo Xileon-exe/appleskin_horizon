@@ -1,5 +1,26 @@
 # Release notes
 
+## 1.1.8 - 2026-12-21
+
+Negative food values were still wrong in 1.1.7. This release fixes them:
+
+- **Negative hunger keeps its drumstick row.** A food that removes hunger shows one empty drumstick outline per two points, as AppleSkin's negative outline does, with a negative note past ten icons (`x-11`). 1.1.7 had dropped the row, so the loss was invisible with the numbers option off.
+- **A small loss stays a loss in the numbers.** A negative saturation that rounds to zero now prints `-0`, not `+0`. `-0.0` still prints `+0`.
+- **The held-food saturation gain keeps its sign.** A negative nutrition that lowers the cap below the current saturation is a negative gain, not zero. The HUD still draws no golden preview for a loss.
+- **Negative saturation and exhaustion from the server are kept.** The F3 line shows them instead of clamping them to zero; the overlays draw nothing below zero, as the original does.
+- **Extremes stay bounded.** Negative hunger and saturation at `i32::MIN` and `-f32::MAX` keep their sign, their note and their single icon.
+
+### Package
+
+- `appleskin_plus.hmod`, 3897009 bytes
+- sha256 `4523c01a3df65184c3c0d0af224f6741510b37dbac61c3072456533db276ca34`
+- Horizon build `c666da0ce8ba97d5542e9d321d40f9df10455e29` (Nightly 2026-12-20), mod API 0.2
+- `cargo test` (62 tests) and `cargo horizon-mod check` pass
+
+### Upgrade from 1.1.7
+
+Replace the file in Horizon's mods folder (`%APPDATA%\horizon\horizon-mods\` on Windows) or install it from the launcher's **Mods** page. Settings and worlds are untouched.
+
 ## 1.1.1 - 2026-12-12
 
 Three languages were missing. This release adds them:

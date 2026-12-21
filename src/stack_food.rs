@@ -809,35 +809,129 @@ mod tests {
             .collect()
     }
 
+    fn sprites(line: &mod_api::Text) -> Vec<String> {
+        use mod_api::text::{TextContent, TextObject};
+        fn walk(text: &mod_api::Text, out: &mut Vec<String>) {
+            if let TextContent::Object(TextObject::Atlas { sprite, .. }) = &text.content {
+                out.push(sprite.clone());
+            }
+            for child in &text.children {
+                walk(child, out);
+            }
+        }
+        let mut out = Vec::new();
+        walk(line, &mut out);
+        out
+    }
+
     #[test]
     fn tooltip_hook_prints_signed_values_for_negative_and_mixed_food() {
         let _guard = TOOLTIP_TEST.lock().unwrap();
         let (host, apple, _) = fixture();
         reset();
-        // Food -2, saturation -1: a saturation icon row, no drumstick, and both signs.
+        // Food -2, saturation -1: an outline drumstick, a red saturation icon and both signs.
         let loss = patch(apple.clone(), component(-2, -1.0, false));
+        let icons = tooltip_lines(&host, &loss, false);
+        assert_eq!(icons.len(), 2, "hunger and saturation rows");
+        assert_eq!(sprites(&icons[0].0), ["appleskin:gui/tooltip_hunger_outline"]);
+        assert_eq!(sprites(&icons[1].0), ["appleskin:gui/saturation_loss_1"]);
         let lines = tooltip_lines(&host, &loss, true);
-        assert_eq!(lines.len(), 3, "saturation icons and two numbers");
+        assert_eq!(lines.len(), 4, "two icon rows and two numbers");
         assert_eq!(numeric_values(&lines), ["-2", "-1"]);
-        assert_eq!(tooltip_lines(&host, &loss, false).len(), 1);
-        // Positive hunger with negative saturation keeps the drumstick row.
+        // Positive hunger with negative saturation keeps the drumstick row and picks the red row.
         let mixed = patch(apple.clone(), component(4, -1.0, false));
+        let icons = tooltip_lines(&host, &mixed, false);
+        assert_eq!(icons.len(), 2);
+        assert_eq!(sprites(&icons[0].0), ["hud/food_full", "hud/food_full"]);
+        assert_eq!(sprites(&icons[1].0), ["appleskin:gui/saturation_loss_1"]);
         let lines = tooltip_lines(&host, &mixed, true);
         assert_eq!(lines.len(), 4, "hunger icons, saturation icons and two numbers");
         assert_eq!(numeric_values(&lines), ["+4", "-1"]);
-        // Negative hunger with positive saturation.
+        // Negative hunger with positive saturation: the loss drumstick and the gold saturation row.
         let mixed = patch(apple.clone(), component(-2, 1.0, false));
+        let icons = tooltip_lines(&host, &mixed, false);
+        assert_eq!(icons.len(), 2);
+        assert_eq!(sprites(&icons[0].0), ["appleskin:gui/tooltip_hunger_outline"]);
+        assert_eq!(sprites(&icons[1].0), ["appleskin:gui/saturation_gain_1"]);
         let lines = tooltip_lines(&host, &mixed, true);
-        assert_eq!(lines.len(), 3, "saturation icons and two numbers");
+        assert_eq!(lines.len(), 4);
         assert_eq!(numeric_values(&lines), ["-2", "+1"]);
-        // Zero hunger with negative saturation.
+        // Zero hunger with negative saturation: no drumstick row, two red icons (quarter + full).
         let sat_only = patch(apple.clone(), component(0, -2.4, false));
+        let icons = tooltip_lines(&host, &sat_only, false);
+        assert_eq!(icons.len(), 1, "saturation row only");
+        assert_eq!(
+            sprites(&icons[0].0),
+            ["appleskin:gui/saturation_loss_0", "appleskin:gui/saturation_loss_3"]
+        );
         let lines = tooltip_lines(&host, &sat_only, true);
         assert_eq!(lines.len(), 3, "saturation icons and two numbers");
         assert_eq!(numeric_values(&lines), ["+0", "-2.4"]);
-        // A tiny negative saturation rounds to +0, never to -0.
+        // A tiny negative saturation has a red quarter icon and keeps its loss sign as -0.
         let tiny = patch(apple.clone(), component(4, -0.004, false));
-        assert_eq!(numeric_values(&tooltip_lines(&host, &tiny, true)), ["+4", "+0"]);
+        let icons = tooltip_lines(&host, &tiny, false);
+        assert_eq!(sprites(&icons[1].0), ["appleskin:gui/saturation_loss_0"]);
+        assert_eq!(numeric_values(&tooltip_lines(&host, &tiny, true)), ["+4", "-0"]);
+        // Past ten icons: one outline drumstick and a negative note, never a positive one.
+        let huge_loss = patch(apple.clone(), component(-30, -30.0, false));
+        let icons = tooltip_lines(&host, &huge_loss, false);
+        assert_eq!(icons.len(), 2);
+        assert_eq!(sprites(&icons[0].0), ["appleskin:gui/tooltip_hunger_outline"]);
+        assert_eq!(icons[0].0.plain(), " x-15");
+        assert_eq!(sprites(&icons[1].0), ["appleskin:gui/saturation_loss_3"]);
+        assert_eq!(icons[1].0.plain(), " x-15");
+        assert_eq!(
+            numeric_values(&tooltip_lines(&host, &huge_loss, true)),
+            ["-30", "-30"]
+        );
+        reset();
+    }
+
+    #[test]
+    fn creative_screen_shows_negative_food_values_from_the_server() {
+        let _guard = TOOLTIP_TEST.lock().unwrap();
+        reset();
+        let (mut server, apple, _) = fixture();
+        server.players.acting = Some(42);
+        let slots = &mut server.players.join(42, 1, server.level.level()).slots;
+        slots.insert(12, patch(apple.clone(), component(-2, -1.0, false)));
+        let player = server.players().acting_player().unwrap();
+        let mut boxes = vec![None; 46];
+        boxes[12] = Some([10.0, 20.0, 16.0, 16.0]);
+        let mut screen = InventoryScreen {
+            server,
+            player,
+            menu: mod_api::__private::game::menu_ref(player, 0, 1),
+            index: 12,
+            stack: apple.clone(),
+            creative: true,
+            boxes,
+            cursor: [12.0, 22.0],
+        };
+        // Before the reply the client stack has no food component and reads the prototype.
+        assert_eq!(numeric_values(&tooltip_lines(&screen, &screen.stack, true)), ["+4", "+2.4"]);
+        let hovered = Hover::current(&screen).expect("the creative inventory slot is hovered");
+        assert_eq!((hovered.position.1, hovered.target), (12, PLAYER_SLOT | 12));
+        let request = CLIENT
+            .lock()
+            .unwrap()
+            .update(View {
+                main: None,
+                off: false,
+                hovered: Some(hovered),
+            })
+            .unwrap();
+        let reply = answer(&mut screen.server, player, round_trip(&request));
+        assert!(reply.hovered.is_some());
+        CLIENT.lock().unwrap().receive(round_trip(&reply));
+        let icons = tooltip_lines(&screen, &screen.stack, false);
+        assert_eq!(icons.len(), 2);
+        assert_eq!(sprites(&icons[0].0), ["appleskin:gui/tooltip_hunger_outline"]);
+        assert_eq!(sprites(&icons[1].0), ["appleskin:gui/saturation_loss_1"]);
+        assert_eq!(
+            numeric_values(&tooltip_lines(&screen, &screen.stack, true)),
+            ["-2", "-1"]
+        );
         reset();
     }
 
