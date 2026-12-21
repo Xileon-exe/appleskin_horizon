@@ -35,9 +35,9 @@ use mod_api::{
 use crate::logic::{
     argb, decode_flags, exhaustion_strip_width, fold_exhaustion, health_icon_range,
     health_increment, hunger_bars, hunger_icon_is_half, hunger_icon_range, needs_send, offsets,
-    saturation_bars, saturation_cell, saturation_gained, saturation_icon_range,
-    saturation_outline_u, sync_flags, up_to_two_decimals, Flash, Food, HudState, Offsets, Track,
-    ICON, MAX_EXHAUSTION, MAX_FOOD,
+    preview_saturation_gain, saturation_bars, saturation_cell, saturation_icon_range,
+    saturation_outline_u, signed_hunger, signed_saturation, sync_flags, up_to_two_decimals, Flash,
+    Food, HudState, Offsets, Track, ICON, MAX_EXHAUSTION, MAX_FOOD,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -906,8 +906,9 @@ impl Hooks for Mod {
                     right,
                     top,
                 );
-                if show_saturation {
-                    let gained = saturation_gained(food.level, saturation, &held);
+                if show_saturation
+                    && let Some(gained) = preview_saturation_gain(food.level, saturation, &held)
+                {
                     draw_saturation(&mut *event.draw, &offsets, saturation, gained, flash, right, top);
                 }
             }
@@ -975,7 +976,7 @@ impl Hooks for Mod {
         event.lines.push((
             colored_value_line(
                 "appleskin.tooltip.hunger",
-                format!("+{}", food.nutrition),
+                signed_hunger(food.nutrition),
                 VALUE_GREEN,
             ),
             u32::MAX,
@@ -983,7 +984,7 @@ impl Hooks for Mod {
         event.lines.push((
             colored_value_line(
                 "appleskin.tooltip.saturation",
-                format!("+{}", up_to_two_decimals(food.saturation)),
+                signed_saturation(food.saturation),
                 VALUE_GOLD,
             ),
             u32::MAX,

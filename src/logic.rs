@@ -268,6 +268,14 @@ pub fn saturation_gained(level: i32, saturation: f32, held: &Food) -> f32 {
     }
 }
 
+/// The saturation the held-food preview outlines, or `None` when the food adds none. A food that
+/// lowers saturation (`gained <= 0`) draws no golden preview: `saturation_icon_range` alone can
+/// still return a non-empty range for a small loss below an odd level.
+pub fn preview_saturation_gain(level: i32, saturation: f32, held: &Food) -> Option<f32> {
+    let gained = saturation_gained(level, saturation, held);
+    (gained > 0.0).then_some(gained)
+}
+
 /// `drawHungerOverlay`: the first and one-past-last icon, and the food level after eating.
 pub fn hunger_icon_range(level: i32, restored: i32) -> Option<(i32, i32, i32)> {
     if restored <= 0 {
@@ -354,6 +362,47 @@ pub fn fold_exhaustion(client_value: f32) -> f32 {
 pub fn up_to_two_decimals(value: f32) -> String {
     let text = format!("{value:.2}");
     text.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+/// A hunger value as the tooltip numbers print it: `+4`, `-2`, `+0`.
+pub fn signed_hunger(nutrition: i32) -> String {
+    if nutrition < 0 {
+        nutrition.to_string()
+    } else {
+        format!("+{nutrition}")
+    }
+}
+
+/// A saturation value as the tooltip numbers print it: `+2.4`, `-1`, `+0`. A value that rounds
+/// to zero prints `+0`, never `-0`.
+pub fn signed_saturation(saturation: f32) -> String {
+    if !saturation.is_finite() {
+        return "+0".to_string();
+    }
+    let text = up_to_two_decimals(saturation);
+    match text.strip_prefix('-') {
+        Some(digits) if digits.chars().all(|c| c == '0' || c == '.') => "+0".to_string(),
+        Some(_) => text,
+        None => format!("+{text}"),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The creative screen's hovered slot
+// ---------------------------------------------------------------------------------------------
+
+/// The menu slot under `cursor` from the slot boxes (`MenuRef::slot_boxes`): the first box
+/// `[x, y, width, height]` that holds the point once grown by one pixel on every side, as
+/// `AbstractContainerScreen.isHovering` does.
+pub fn slot_box_at(boxes: &[Option<[f32; 4]>], cursor: [f32; 2]) -> Option<usize> {
+    boxes.iter().position(|slot| {
+        slot.is_some_and(|[x, y, width, height]| {
+            cursor[0] >= x - 1.0
+                && cursor[0] < x + width + 1.0
+                && cursor[1] >= y - 1.0
+                && cursor[1] < y + height + 1.0
+        })
+    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -634,20 +683,19 @@ pub struct Bars {
     pub note: Option<i32>,
 }
 
-/// The hunger row, None when the food restores nothing.
+/// The hunger row, None when the food restores no hunger. A negative nutrition is a loss: it has
+/// no drumstick row, and the numbers line carries its sign.
 pub fn hunger_bars(nutrition: i32) -> Option<Bars> {
-    let amount = i64::from(nutrition).unsigned_abs();
-    let mut icons = ((amount + 1) / 2).min(i32::MAX as u64) as i32;
+    if nutrition <= 0 {
+        return None;
+    }
+    let mut icons = ((i64::from(nutrition) + 1) / 2).min(i64::from(i32::MAX)) as i32;
     let mut note = None;
     if icons > 10 {
-        note = Some(if nutrition < 0 { -icons } else { icons });
+        note = Some(icons);
         icons = 1;
     }
-    if icons <= 0 {
-        None
-    } else {
-        Some(Bars { icons, note })
-    }
+    Some(Bars { icons, note })
 }
 
 /// Whether hunger icon `i` (counted from the right) is the half one.
@@ -1384,6 +1432,40 @@ mod tests {
     }
 
     #[test]
+    fn a_food_that_lowers_saturation_draws_no_preview_gain() {
+        let loss = Food { nutrition: -2, saturation: -1.0, always: false, rotten: false, regeneration: 0.0 };
+        let mixed = Food { nutrition: 4, saturation: -1.0, always: false, rotten: false, regeneration: 0.0 };
+        let sat_only = Food { nutrition: -2, saturation: 1.0, always: false, rotten: false, regeneration: 0.0 };
+        let apple = Food { nutrition: 4, saturation: 2.4, always: false, rotten: false, regeneration: 0.0 };
+        assert_eq!(saturation_gained(12, 0.0, &loss), -1.0);
+        assert_eq!(saturation_gained(12, 0.0, &mixed), -1.0);
+        assert_eq!(saturation_gained(12, 0.0, &sat_only), 1.0);
+        assert_eq!(preview_saturation_gain(12, 0.0, &loss), None);
+        assert_eq!(preview_saturation_gain(12, 0.0, &mixed), None);
+        // 13 is odd: the raw range of a -0.5 gain still holds one icon, so the positive-gain rule
+        // is what keeps the overlay empty.
+        let losing_sat = Food { saturation: -0.5, ..apple };
+        assert_eq!(saturation_icon_range(13.0, -0.5), Some((6, 7, 12.5)));
+        assert_eq!(preview_saturation_gain(13, 5.0, &losing_sat), None);
+        assert_eq!(preview_saturation_gain(12, 0.0, &apple), Some(2.4));
+        assert_eq!(preview_saturation_gain(12, 0.0, &sat_only), Some(1.0));
+        // No drumsticks for a food that takes hunger away; a mixed loss keeps its gain row.
+        assert_eq!(hunger_icon_range(12, loss.nutrition), None);
+        assert_eq!(hunger_icon_range(12, sat_only.nutrition), None);
+        assert_eq!(hunger_icon_range(12, mixed.nutrition), Some((6, 8, 16)));
+        // Negative saturation counts as none in the health estimate: never more than zero.
+        let zero_sat = Food { saturation: 0.0, ..loss };
+        for level in [18, 19, 20] {
+            for exhaustion in [0.0, 2.0, 3.9, 4.0] {
+                assert_eq!(
+                    health_increment(10.0, 20.0, level, 0.0, exhaustion, &loss, true),
+                    health_increment(10.0, 20.0, level, 0.0, exhaustion, &zero_sat, true)
+                );
+            }
+        }
+    }
+
+    #[test]
     fn saturation_outline_thresholds() {
         assert_eq!(saturation_outline_u(2.0), 27.0);
         assert_eq!(saturation_outline_u(1.0), 27.0);
@@ -1444,8 +1526,8 @@ mod tests {
         assert_eq!(hunger_bars(5), Some(Bars { icons: 3, note: None }));
         assert_eq!(hunger_bars(20), Some(Bars { icons: 10, note: None }));
         assert_eq!(hunger_bars(24), Some(Bars { icons: 1, note: Some(12) }));
-        assert_eq!(hunger_bars(-3), Some(Bars { icons: 2, note: None }));
-        assert_eq!(hunger_bars(-30), Some(Bars { icons: 1, note: Some(-15) }));
+        assert_eq!(hunger_bars(-3), None, "a food that removes hunger has no drumstick row");
+        assert_eq!(hunger_bars(-30), None);
         // 5 points: two full drumsticks and, from the left, one half.
         assert!(!hunger_icon_is_half(5, 0, false));
         assert!(!hunger_icon_is_half(5, 1, false));
@@ -1462,6 +1544,11 @@ mod tests {
         assert_eq!(saturation_bars(20.0), Bars { icons: 10, note: None });
         assert_eq!(saturation_bars(21.0), Bars { icons: 1, note: Some(11) });
         assert_eq!(saturation_bars(-30.0), Bars { icons: 1, note: Some(-15) });
+        // A loss uses the same cells on its magnitude and a negative note past ten icons.
+        assert_eq!(saturation_bars(-0.4), Bars { icons: 1, note: None });
+        assert_eq!(saturation_bars(-5.5), Bars { icons: 3, note: None });
+        assert_eq!(saturation_bars(-20.0), Bars { icons: 10, note: None });
+        assert_eq!(saturation_bars(-0.0), Bars { icons: 1, note: Some(0) }, "minus zero is zero");
         // 5.0 saturation: full, full, half, then empty.
         assert_eq!(saturation_cell(5.0, 0), 3);
         assert_eq!(saturation_cell(5.0, 1), 3);
@@ -1469,6 +1556,27 @@ mod tests {
         assert_eq!(saturation_cell(5.0, 3), 4);
         assert_eq!(saturation_cell(0.4, 0), 0, "a quarter");
         assert_eq!(saturation_cell(1.5, 0), 2, "three quarters");
+        assert_eq!(saturation_cell(5.5, 2), 2, "a loss icon uses the same cells");
+        assert_eq!(saturation_cell(0.4, 1), 4, "empty past the amount");
+    }
+
+    #[test]
+    fn tooltip_numbers_print_their_sign_without_doubling_it() {
+        assert_eq!(signed_hunger(4), "+4");
+        assert_eq!(signed_hunger(0), "+0");
+        assert_eq!(signed_hunger(-2), "-2");
+        assert_eq!(signed_hunger(i32::MIN), "-2147483648");
+        assert_eq!(signed_saturation(2.4), "+2.4");
+        assert_eq!(signed_saturation(18.0), "+18");
+        assert_eq!(signed_saturation(0.0), "+0");
+        assert_eq!(signed_saturation(-0.0), "+0");
+        assert_eq!(signed_saturation(-0.4), "-0.4");
+        assert_eq!(signed_saturation(-1.0), "-1");
+        assert_eq!(signed_saturation(-2.4), "-2.4");
+        assert_eq!(signed_saturation(-17.999), "-18", "rounds to a whole loss");
+        assert_eq!(signed_saturation(-0.004), "+0", "rounds to zero: never -0");
+        assert_eq!(signed_saturation(f32::NAN), "+0");
+        assert_eq!(signed_saturation(f32::NEG_INFINITY), "+0");
     }
 
     // ---- the client-side estimate ------------------------------------------------------
@@ -1607,6 +1715,25 @@ mod tests {
     }
 
     #[test]
+    fn a_modified_food_reads_negative_nutrition_and_saturation() {
+        let loss = Tag::compound([
+            ("nutrition", Tag::Int(-2)),
+            ("saturation", Tag::Float((-1.0_f32).to_bits())),
+            ("can_always_eat", Tag::Byte(0)),
+        ]);
+        assert_eq!(
+            parse_food(Some(&loss), None),
+            Some(Food { nutrition: -2, saturation: -1.0, always: false, rotten: false, regeneration: 0.0 })
+        );
+        let mixed = Tag::compound([
+            ("nutrition", Tag::Int(4)),
+            ("saturation", Tag::Float((-1.0_f32).to_bits())),
+        ]);
+        let got = parse_food(Some(&mixed), None).expect("mixed values are food");
+        assert_eq!((got.nutrition, got.saturation), (4, -1.0));
+    }
+
+    #[test]
     fn an_item_without_a_food_component_is_not_food() {
         // A non-food item has no `minecraft:food` component at all.
         assert_eq!(parse_food(None, None), None);
@@ -1742,16 +1869,33 @@ mod tests {
 
     #[test]
     fn hunger_bars_handles_the_smallest_and_largest_nutrition() {
-        let min = hunger_bars(i32::MIN).expect("an extreme value still makes one icon");
-        assert_eq!(min.icons, 1);
-        assert!(min.note.is_some());
+        assert_eq!(hunger_bars(i32::MIN), None, "the smallest value is a loss, not a gain");
+        assert_eq!(hunger_bars(-1), None, "a loss has no drumstick row");
         let max = hunger_bars(i32::MAX).expect("an extreme value still makes one icon");
         assert_eq!((max.icons, max.note), (1, Some(1_073_741_824)));
         assert_eq!(hunger_bars(0), None);
-        assert_eq!(hunger_bars(-1).map(|b| b.icons), Some(1));
         assert!(!hunger_icon_is_half(i32::MIN, 0, false));
         assert!(!hunger_icon_is_half(4, 1, false));
         assert!(hunger_icon_is_half(3, 1, false));
+    }
+
+    #[test]
+    fn slot_boxes_use_the_games_one_pixel_hover_margin() {
+        let boxes = [
+            None,
+            Some([10.0, 20.0, 16.0, 16.0]),
+            Some([28.0, 20.0, 16.0, 16.0]),
+        ];
+        assert_eq!(slot_box_at(&boxes, [10.0, 20.0]), Some(1), "top-left corner");
+        assert_eq!(slot_box_at(&boxes, [25.99, 35.99]), Some(1), "bottom-right inside");
+        assert_eq!(slot_box_at(&boxes, [9.0, 20.0]), Some(1), "one pixel left");
+        assert_eq!(slot_box_at(&boxes, [26.0, 20.0]), Some(1), "one pixel right");
+        assert_eq!(slot_box_at(&boxes, [8.99, 20.0]), None);
+        assert_eq!(slot_box_at(&boxes, [27.0, 20.0]), Some(2), "the next box's left margin");
+        assert_eq!(slot_box_at(&boxes, [18.0, 18.99]), None);
+        assert_eq!(slot_box_at(&boxes, [18.0, 37.0]), None);
+        assert_eq!(slot_box_at(&[], [0.0, 0.0]), None);
+        assert_eq!(slot_box_at(&[None, None], [0.0, 0.0]), None);
     }
 
     #[test]

@@ -1,4 +1,4 @@
-//! Horizon 7ec3f5b omits food overrides in lan/guest.rs (stack_to_network)
+//! Horizon omits food overrides in lan/guest.rs (stack_to_network)
 //! and skips raw FOOD in item_sync.rs (components_tag). Even single player
 //! uses this connection. Ask the integrated server for just the visible slots.
 use std::sync::{Mutex, OnceLock};
@@ -8,7 +8,7 @@ use mod_api::{
     PayloadCodec, PayloadId, PayloadRegistrar, PayloadSendError, PlayerRef, ServerHost, ToServer,
 };
 
-use crate::logic::{Food, can_consume, parse_food};
+use crate::logic::{Food, can_consume, parse_food, slot_box_at};
 
 const FOOD: &str = "minecraft:food";
 
@@ -130,8 +130,8 @@ fn answer(host: &mut dyn ServerHost, player: PlayerRef, request: Request) -> Rep
         hand(host, Hand::Main)
     });
     let hovered = request.hovered.and_then(|slot| {
-        // The payload sender is the acting player. On 7ec3f5b container_menu
-        // only resolves guests, so read player slots directly, like the hands.
+        // The payload sender is the acting player. Read the player's slots
+        // directly, like the hands, instead of asking for their container menu.
         if slot & PLAYER_SLOT != 0 {
             let slot = match slot & !PLAYER_SLOT {
                 n @ 0..=35 => i32::from(n),
@@ -260,9 +260,22 @@ pub fn reset() {
     }
 }
 
+/// The slot under the pointer, as `(menu, menu slot index)`.
+///
+/// The inventory and container screens answer through `screen_menu` and their own hit test.
+/// `screen_menu` excludes the creative screen and `hovered_slot` answers only for the survival
+/// inventory, so on the creative screen the player's container menu handle, the game's slot
+/// boxes and the GUI pointer give the slot: the selected tab's inventory and hotbar slots, or
+/// the hotbar row of an item tab. The catalog grid is not a menu slot and gives none; its stacks
+/// are client-side and carry their own components.
 fn hovered(host: &dyn ClientHost) -> Option<(MenuRef, u16)> {
-    let menu = host.screen_menu()?;
-    Some((menu, menu.hovered_slot(host)?.try_into().ok()?))
+    if let Some(menu) = host.screen_menu() {
+        return Some((menu, menu.hovered_slot(host)?.try_into().ok()?));
+    }
+    let menu = host.local_player()?.container_menu(host)?;
+    let boxes = menu.slot_boxes(host)?;
+    let index = slot_box_at(&boxes, host.cursor())?;
+    Some((menu, u16::try_from(index).ok()?))
 }
 
 pub fn tick(
@@ -319,8 +332,8 @@ mod tests {
     use super::*;
     use crate::logic::{hunger_icon_range, saturation_gained, saturation_icon_range};
     use mod_api::prelude::{
-        ItemsHost, KeysBackend, MenusBackend, MenusClientBackend, MenusClientHost,
-        ServicesServerHost,
+        ClientInputClientHost, ItemsHost, KeysBackend, MenusBackend, MenusClientBackend,
+        MenusClientHost, PlayersBackend, PlayersClientBackend, ServicesServerHost,
     };
     use mod_api::{Identifier, Tag, decode_payload, encode_payload, testing::FakeHost};
 
@@ -470,9 +483,14 @@ mod tests {
     // with unpatched stacks, leaving the server with only the acting player.
     struct InventoryScreen {
         server: FakeHost,
+        player: PlayerRef,
         menu: MenuRef,
         index: usize,
         stack: ItemStack,
+        /// The creative screen: no `screen_menu`, no `hovered_slot`, only slot boxes and a cursor.
+        creative: bool,
+        boxes: Vec<Option<[f32; 4]>>,
+        cursor: [f32; 2],
     }
 
     impl Host for InventoryScreen {
@@ -488,14 +506,28 @@ mod tests {
         }
     }
     impl ClientHost for InventoryScreen {}
-    mod_api::impl_client_host_areas!(InventoryScreen, except(menus));
+    mod_api::impl_client_host_areas!(InventoryScreen, except(menus, client_input));
     impl MenusClientHost for InventoryScreen {
+        fn local_player(&self) -> Option<PlayerRef> {
+            Some(self.player)
+        }
         fn screen_menu(&self) -> Option<MenuRef> {
-            Some(self.menu)
+            (!self.creative).then_some(self.menu)
+        }
+    }
+    impl ClientInputClientHost for InventoryScreen {
+        fn cursor(&self) -> [f32; 2] {
+            self.cursor
         }
     }
     impl mod_api::Backend for InventoryScreen {}
-    mod_api::impl_backend_areas!(InventoryScreen, except(keys, menus));
+    mod_api::impl_backend_areas!(InventoryScreen, except(keys, menus, players));
+    impl PlayersBackend for InventoryScreen {
+        fn player_container_menu(&self, player: PlayerRef) -> Option<MenuRef> {
+            (player.uuid() == self.player.uuid()).then_some(self.menu)
+        }
+    }
+    impl PlayersClientBackend for InventoryScreen {}
     impl KeysBackend for InventoryScreen {
         fn item_key_id(&self, item: mod_api::ItemKey) -> String {
             item.id(&self.server)
@@ -507,11 +539,19 @@ mod tests {
         }
     }
     impl MenusClientBackend for InventoryScreen {
+        fn menu_slot_boxes(&self, menu: MenuRef) -> Option<Vec<Option<[f32; 4]>>> {
+            (self.creative && menu == self.menu).then(|| self.boxes.clone())
+        }
         fn menu_hovered_slot(&self, menu: MenuRef) -> Option<usize> {
-            (menu == self.menu).then_some(self.index)
+            // The game answers only for the survival inventory screen.
+            (!self.creative && menu == self.menu).then_some(self.index)
         }
         fn menu_slot_kinds(&self, _: MenuRef) -> Option<Vec<MenuSlotKind>> {
             let mut kinds = vec![MenuSlotKind::Other; 46];
+            kinds[5] = MenuSlotKind::Player(39);
+            kinds[6] = MenuSlotKind::Player(38);
+            kinds[7] = MenuSlotKind::Player(37);
+            kinds[8] = MenuSlotKind::Player(36);
             kinds[36] = MenuSlotKind::Player(0);
             kinds[44] = MenuSlotKind::Player(8);
             kinds[12] = MenuSlotKind::Player(12);
@@ -544,9 +584,13 @@ mod tests {
         let player = server.players().acting_player().unwrap();
         let mut screen = InventoryScreen {
             server,
+            player,
             menu: mod_api::__private::game::menu_ref(player, 0, 1),
             index: 36,
             stack: apple.clone(),
+            creative: false,
+            boxes: Vec::new(),
+            cursor: [0.0, 0.0],
         };
         let mut delayed = None;
         for (index, stack, expected) in [
@@ -588,6 +632,99 @@ mod tests {
             }
             delayed = Some(reply);
         }
+        reset();
+    }
+
+    #[test]
+    fn creative_screen_finds_the_hovered_inventory_slot_through_the_players_menu() {
+        let _guard = TOOLTIP_TEST.lock().unwrap();
+        reset();
+        let (mut server, apple, stick) = fixture();
+        let cookie = ItemStack::of(
+            server
+                .item_key(&Identifier::parse("minecraft:cookie").unwrap())
+                .unwrap(),
+        );
+        server.players.acting = Some(42);
+        let slots = &mut server.players.join(42, 1, server.level.level()).slots;
+        slots.insert(0, patch(apple.clone(), component(9, 18.0, false)));
+        slots.insert(12, patch(stick.clone(), component(3, 2.0, true)));
+        slots.insert(13, apple.clone());
+        slots.insert(-106, patch(cookie.clone(), component(2, 1.0, false)));
+        slots.insert(103, patch(apple.clone(), component(5, 1.0, false)));
+        let player = server.players().acting_player().unwrap();
+        // The creative inventory tab: armour 5..=8, main 9..=35, hotbar 36..=44, offhand 45.
+        // The client stacks carry no food component; the server stacks above do.
+        let column = |row: usize| [10.0, 20.0 + row as f32 * 18.0, 16.0, 16.0];
+        let mut boxes = vec![None; 46];
+        boxes[5] = Some(column(2));
+        boxes[12] = Some(column(0));
+        boxes[13] = Some([28.0, 20.0, 16.0, 16.0]);
+        boxes[36] = Some(column(4));
+        boxes[45] = Some([28.0, 104.0, 16.0, 16.0]);
+        let mut screen = InventoryScreen {
+            server,
+            player,
+            menu: mod_api::__private::game::menu_ref(player, 0, 1),
+            index: 12,
+            stack: stick.clone(),
+            creative: true,
+            boxes,
+            cursor: [12.0, 22.0],
+        };
+        // The survival entry points answer nothing on the creative screen.
+        assert_eq!(screen.screen_menu(), None);
+        assert_eq!(screen.menu.hovered_slot(&screen), None);
+        let mut delayed = None;
+        for (index, stack, cursor, target, expected) in [
+            (36, apple.clone(), [12.0, 94.0], PLAYER_SLOT, ["+9", "+18"]),
+            (13, apple.clone(), [30.0, 22.0], PLAYER_SLOT | 13, ["+4", "+2.4"]),
+            (12, stick.clone(), [12.0, 22.0], PLAYER_SLOT | 12, ["+3", "+2"]),
+            (45, cookie.clone(), [30.0, 106.0], PLAYER_SLOT | 40, ["+2", "+1"]),
+            (5, apple.clone(), [12.0, 58.0], PLAYER_SLOT | 39, ["+5", "+1"]),
+        ] {
+            screen.index = index;
+            screen.stack = stack;
+            screen.cursor = cursor;
+            // Before the reply the creative screen shows the vanilla prototype (and nothing
+            // for the food stick): the 1.1.6 limit.
+            match index {
+                36 | 13 | 5 => {
+                    assert_numbers(&tooltip_lines(&screen, &screen.stack, true), ["+4", "+2.4"])
+                }
+                45 => assert_numbers(&tooltip_lines(&screen, &screen.stack, true), ["+2", "+0.4"]),
+                _ => assert!(tooltip_lines(&screen, &screen.stack, true).is_empty()),
+            }
+            let hovered = Hover::current(&screen).expect("the creative tab slot is hovered");
+            assert_eq!((hovered.position.1, hovered.target), (index as u16, target));
+            let request = CLIENT
+                .lock()
+                .unwrap()
+                .update(View {
+                    main: None,
+                    off: false,
+                    hovered: Some(hovered),
+                })
+                .unwrap();
+            assert_eq!(request.hovered, Some(target));
+            let reply = answer(&mut screen.server, player, round_trip(&request));
+            assert!(reply.hovered.is_some(), "slot {index}");
+            CLIENT.lock().unwrap().receive(round_trip(&reply));
+            if let Some(old) = delayed.take() {
+                CLIENT.lock().unwrap().receive(old);
+            }
+            assert_numbers(&tooltip_lines(&screen, &screen.stack, true), expected);
+            delayed = Some(reply);
+        }
+        // The catalog grid is not a menu slot: the pointer finds nothing there, and a stack
+        // carrying its own components shows them without any server reply.
+        screen.cursor = [200.0, 200.0];
+        assert!(Hover::current(&screen).is_none());
+        let patched = patch(apple.clone(), component(9, 18.0, false));
+        assert_numbers(&tooltip_lines(&screen, &patched, true), ["+9", "+18"]);
+        // One pixel past a slot's margin finds no slot either.
+        screen.cursor = [8.9, 22.0];
+        assert!(Hover::current(&screen).is_none());
         reset();
     }
 
@@ -657,6 +794,51 @@ mod tests {
         assert_eq!(icons[0].0.children.len(), 5);
         assert_eq!(icons[1].0.children.len(), 9);
         assert_numbers(&tooltip_lines(&host, &stack, true), ["+9", "+18"]);
+    }
+
+    fn numeric_values(lines: &[(mod_api::Text, u32)]) -> Vec<String> {
+        use mod_api::text::TextContent;
+        lines
+            .iter()
+            .filter_map(|(line, _)| {
+                let TextContent::Translatable { arguments, .. } = &line.content else {
+                    return None;
+                };
+                Some(arguments[0].plain().to_string())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn tooltip_hook_prints_signed_values_for_negative_and_mixed_food() {
+        let _guard = TOOLTIP_TEST.lock().unwrap();
+        let (host, apple, _) = fixture();
+        reset();
+        // Food -2, saturation -1: a saturation icon row, no drumstick, and both signs.
+        let loss = patch(apple.clone(), component(-2, -1.0, false));
+        let lines = tooltip_lines(&host, &loss, true);
+        assert_eq!(lines.len(), 3, "saturation icons and two numbers");
+        assert_eq!(numeric_values(&lines), ["-2", "-1"]);
+        assert_eq!(tooltip_lines(&host, &loss, false).len(), 1);
+        // Positive hunger with negative saturation keeps the drumstick row.
+        let mixed = patch(apple.clone(), component(4, -1.0, false));
+        let lines = tooltip_lines(&host, &mixed, true);
+        assert_eq!(lines.len(), 4, "hunger icons, saturation icons and two numbers");
+        assert_eq!(numeric_values(&lines), ["+4", "-1"]);
+        // Negative hunger with positive saturation.
+        let mixed = patch(apple.clone(), component(-2, 1.0, false));
+        let lines = tooltip_lines(&host, &mixed, true);
+        assert_eq!(lines.len(), 3, "saturation icons and two numbers");
+        assert_eq!(numeric_values(&lines), ["-2", "+1"]);
+        // Zero hunger with negative saturation.
+        let sat_only = patch(apple.clone(), component(0, -2.4, false));
+        let lines = tooltip_lines(&host, &sat_only, true);
+        assert_eq!(lines.len(), 3, "saturation icons and two numbers");
+        assert_eq!(numeric_values(&lines), ["+0", "-2.4"]);
+        // A tiny negative saturation rounds to +0, never to -0.
+        let tiny = patch(apple.clone(), component(4, -0.004, false));
+        assert_eq!(numeric_values(&tooltip_lines(&host, &tiny, true)), ["+4", "+0"]);
+        reset();
     }
 
     #[test]
