@@ -1,5 +1,24 @@
 # Release notes
 
+## 2.0.0 - 2026-12-22
+
+This registry release gathers the 1.1.6, 1.1.7 and 1.1.8 fixes:
+
+- **Modified food values.** The tooltip and both hands read the stack's `minecraft:food` component, including values changed by mods and data packs. On Horizon Nightly `c666da0`, where an inventory stack can arrive without that component, the mod asks the integrated server for the food values of the held stack and the hovered menu slot (survival inventory, container screens, and the creative screen's inventory and hotbar slots).
+- **Negative values.** A food with negative nutrition or saturation shows its sign in tooltips (`-2 / -1`) and a red saturation row. A negative hunger draws empty drumstick outlines with a negative note past ten icons (`x-11`); the held-food preview draws no golden icons for a loss.
+- **Creative inventory.** Tooltips in the creative screen now show the stack's own values, as in the survival inventory.
+
+### Package
+
+- `appleskin_plus.hmod`, 3897008 bytes
+- sha256 `d8466bfc34e19cc6a5bda6b873ed988e08e94499cf43e2493e44266f52a54565`
+- Horizon build `c666da0ce8ba97d5542e9d321d40f9df10455e29` (Nightly 2026-12-20), mod API 0.2
+- `cargo test` (62 tests) and `cargo horizon-mod check dist/appleskin_plus.hmod` pass
+
+### Upgrade from 1.1.5
+
+Replace the file in Horizon's mods folder (`%APPDATA%\horizon\horizon-mods\` on Windows) or install it from the launcher's **Mods** page. Settings and worlds are untouched.
+
 ## 1.1.8 - 2026-12-21
 
 Negative food values were still wrong in 1.1.7. This release fixes them:

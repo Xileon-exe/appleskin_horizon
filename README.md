@@ -7,7 +7,7 @@
 [![Horizon](https://img.shields.io/badge/Horizon-26.3-2cc4d6?style=flat-square)](https://github.com/horizon-rust/horizon)
 [![Minecraft](https://img.shields.io/badge/Minecraft-Java%2026.3-62b47a?style=flat-square)](https://www.minecraft.net)
 [![Nightly](https://img.shields.io/badge/nightly-2026--12--20%20c666da0-8957e5?style=flat-square)](#install)
-[![Version](https://img.shields.io/badge/version-1.1.8-2cc4d6?style=flat-square)](https://github.com/Xileon-exe/appleskin_horizon/releases)
+[![Version](https://img.shields.io/badge/version-2.0.0-2cc4d6?style=flat-square)](https://github.com/Xileon-exe/appleskin_horizon/releases)
 [![Licence](https://img.shields.io/badge/licence-Unlicense-blue?style=flat-square)](LICENSE)
 
 **Saturation, exhaustion, held-food previews, estimated health and food tooltips for the Horizon client.**
@@ -49,7 +49,7 @@ The F3 screen gains a compact `hunger, sat, exh` line, so you can read the exact
 
 ### Modified stacks on Nightly `c666da0`
 
-Horizon can drop `minecraft:food` when sending an inventory stack to the client, even in single player. AppleSkin Plus 1.1.8 asks the integrated server for the food values of the held stacks and the hovered menu slot (survival inventory, container screens, and the creative screen's inventory and hotbar slots) over two optional channels (`appleskin:query_food` and `appleskin:stack_food`). The client checks the slot, item and count before using the reply. Values refresh on selection changes and every four client ticks, so a change to the same stack can take a moment to appear.
+Horizon can drop `minecraft:food` when sending an inventory stack to the client, even in single player. AppleSkin Plus 2.0.0 asks the integrated server for the food values of the held stacks and the hovered menu slot (survival inventory, container screens, and the creative screen's inventory and hotbar slots) over two optional channels (`appleskin:query_food` and `appleskin:stack_food`). The client checks the slot, item and count before using the reply. Values refresh on selection changes and every four client ticks, so a change to the same stack can take a moment to appear.
 
 The creative catalog grid is not a menu slot; its stacks are sent with their components, so the tooltip reads them directly. If the server lacks these channels or the screen has no accessible menu slot, the mod uses the components Horizon supplies and then the item defaults. It cannot recover an override missing from both sources.
 
