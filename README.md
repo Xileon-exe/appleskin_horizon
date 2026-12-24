@@ -4,10 +4,10 @@
 
 # AppleSkin Plus
 
-[![Horizon](https://img.shields.io/badge/Horizon-26.3-2cc4d6?style=flat-square)](https://github.com/horizon-rust/horizon)
-[![Minecraft](https://img.shields.io/badge/Minecraft-Java%2026.3-62b47a?style=flat-square)](https://www.minecraft.net)
-[![Nightly](https://img.shields.io/badge/nightly-2026--12--20%20c666da0-8957e5?style=flat-square)](#install)
-[![Version](https://img.shields.io/badge/version-2.0.0-2cc4d6?style=flat-square)](https://github.com/Xileon-exe/appleskin_horizon/releases)
+[![Horizon](https://img.shields.io/badge/Horizon-26.4.1-2cc4d6?style=flat-square)](https://github.com/horizon-rust/horizon)
+[![Minecraft](https://img.shields.io/badge/Minecraft-Java%2026.4.1-62b47a?style=flat-square)](https://www.minecraft.net)
+[![Nightly](https://img.shields.io/badge/nightly-2026--12--23%204d72ee1-8957e5?style=flat-square)](#install)
+[![Version](https://img.shields.io/badge/version-2.0.1-2cc4d6?style=flat-square)](https://github.com/Xileon-exe/appleskin_horizon/releases)
 [![Licence](https://img.shields.io/badge/licence-Unlicense-blue?style=flat-square)](LICENSE)
 
 **Saturation, exhaustion, held-food previews, estimated health and food tooltips for the Horizon client.**
@@ -17,7 +17,7 @@
 
 ## What it is
 
-AppleSkin Plus is a client mod for Horizon, the Minecraft: Java Edition 26.3 client written in Rust. It is a port of [AppleSkin](https://github.com/squeek502/AppleSkin) by squeek502.
+AppleSkin Plus is a client mod for Horizon, the Minecraft: Java Edition 26.4.1 client written in Rust. It is a port of [AppleSkin](https://github.com/squeek502/AppleSkin) by squeek502.
 
 Minecraft shows your hunger. It hides **saturation**, the buffer that decides how quickly you regenerate, and **exhaustion**, the hidden counter that drains saturation. The mod puts both on the HUD and in tooltips, and shows what the food in your hand is really worth. It is for players who plan a fight, a farm or a long walk and want to know what their next meal will do.
 
@@ -49,7 +49,7 @@ The F3 screen gains a compact `hunger, sat, exh` line, so you can read the exact
 
 ### Modified stacks on Nightly `c666da0`
 
-Horizon can drop `minecraft:food` when sending an inventory stack to the client, even in single player. AppleSkin Plus 2.0.0 asks the integrated server for the food values of the held stacks and the hovered menu slot (survival inventory, container screens, and the creative screen's inventory and hotbar slots) over two optional channels (`appleskin:query_food` and `appleskin:stack_food`). The client checks the slot, item and count before using the reply. Values refresh on selection changes and every four client ticks, so a change to the same stack can take a moment to appear.
+Horizon can drop `minecraft:food` when sending an inventory stack to the client, even in single player. AppleSkin Plus 2.0.1 asks the integrated server for the food values of the held stacks and the hovered menu slot (survival inventory, container screens, and the creative screen's inventory and hotbar slots) over two optional channels (`appleskin:query_food` and `appleskin:stack_food`). The client checks the slot, item and count before using the reply. Values refresh on selection changes and every four client ticks, so a change to the same stack can take a moment to appear.
 
 The creative catalog grid is not a menu slot; its stacks are sent with their components, so the tooltip reads them directly. If the server lacks these channels or the screen has no accessible menu slot, the mod uses the components Horizon supplies and then the item defaults. It cannot recover an override missing from both sources.
 
@@ -62,7 +62,7 @@ To check this, compare a plain apple with `/give @s minecraft:apple[minecraft:fo
 3. Enable **AppleSkin Plus** in **Options → Mods** if it is not already on.
 4. Press **Play**.
 
-The package is compiled against the pinned Nightly, Horizon build `c666da0` (Nightly 2026-12-20). A package built for another build is refused at load time: install the version that names the build you play.
+The package is compiled against the pinned Nightly, Horizon build `4d72ee1` (Nightly 2026-12-23). A package built for another build is refused at load time: install the version that names the build you play.
 
 ## Settings
 
@@ -103,7 +103,7 @@ cargo horizon-mod build --wasm
 
 This writes `target/horizon-mod/appleskin_plus.hmod`. `cargo horizon-mod check` builds it for the host and for `wasm32` and reports what it uses of the API. `cargo test` runs the 62 unit tests using the SDK test host.
 
-The build is pinned to Horizon `c666da0`. To follow a newer Nightly, update the SDK pin in `Cargo.toml` (`[package.metadata.horizon]`) and the `sha512` in `horizon-mod.toml` after the rebuild, then run `cargo horizon-mod check` again.
+The build is pinned to Horizon `4d72ee1`. To follow a newer Nightly, update the SDK pin in `Cargo.toml` (`[package.metadata.horizon]`) and the `sha512` in `horizon-mod.toml` after the rebuild, then run `cargo horizon-mod check` again.
 
 ### Project layout
 
