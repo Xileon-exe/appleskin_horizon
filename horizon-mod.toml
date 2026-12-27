@@ -1,6 +1,6 @@
 id = "appleskin_plus"
 name = "AppleSkin +"
-version = "2.0.1"
+version = "2.0.2"
 description = "A Horizon port of AppleSkin: saturation, exhaustion, a preview of the held food and estimated health on the HUD, plus food values in tooltips."
 authors = ["Xileon-exe", "squeek502"]
 license = "Unlicense"

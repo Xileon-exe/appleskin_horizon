@@ -1,5 +1,9 @@
 # Release notes
 
+## 2.0.2 - 2026-12-27
+
+Rebuilt for Horizon Nightly 2026-12-27 (`050b304`, Minecraft 26.4.1). No behaviour, setting or translation change since 2.0.1.
+
 ## 2.0.0 - 2026-12-22
 
 This registry release gathers the 1.1.6, 1.1.7 and 1.1.8 fixes:
