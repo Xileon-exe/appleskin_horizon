@@ -14,5 +14,5 @@ capabilities = ["registries"]
 namespaces = ["appleskin"]
 
 [wasm]
-sha512 = "5b4826788cb487421e771743321663c6f34a7ba3ce4f2394fe05cd5a634a39cb7cb99bbeb6baeaecb1ae6885a4ae02acde3d6faf2882f2abac58ec5beef114f0"
+sha512 = "2015730943e15f56888835cb4da4e70d50cc3a770580319f1e8c4c27e3b75c38cdbd6eee77d6a8cdd1f1d5f71cd1d0338cefa489e4e57045caac0c3d898e0f4d"
 toolchain = "1.99.1 58cf8f9c35b355199727627d07ae34a4e2846d67"
