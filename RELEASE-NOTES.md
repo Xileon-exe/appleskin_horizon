@@ -1,5 +1,9 @@
 # Release notes
 
+## 2.0.4 — rebuilt for Horizon Nightly 2026-12-28
+
+Rebuilt for Horizon Nightly 2026-12-28 (`0ee5716`, Minecraft 26.4.1). No behaviour, setting or translation change since 2.0.3.
+
 ## 2.0.3 — rebuilt for Horizon Nightly 2026-12-27
 
 Rebuilt for Horizon Nightly 2026-12-27 (`32847fd`, Minecraft 26.4.1). No behaviour, setting or translation change since 2.0.2.
