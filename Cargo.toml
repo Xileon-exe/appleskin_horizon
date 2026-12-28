@@ -1,6 +1,6 @@
 [package]
 name = "mod-appleskin"
-version = "2.0.2"
+version = "2.0.3"
 edition = "2024"
 
 [dependencies]
@@ -11,7 +11,7 @@ horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
 
 # The SDK build this mod is made for: `cargo horizon-mod update` moves it.
 [package.metadata.horizon]
-sdk = "050b30414bdb49c022cc73e0bcdee6af25f6ea6a"
+sdk = "32847fd831fbc510add5a2596e3350a8df2d0790"
 
 [dev-dependencies]
 horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api", features = ["testing"] }
