@@ -1,6 +1,6 @@
 id = "appleskin_plus"
 name = "AppleSkin +"
-version = "2.0.4"
+version = "2.0.5"
 description = "A Horizon port of AppleSkin: saturation, exhaustion, a preview of the held food and estimated health on the HUD, plus food values in tooltips."
 authors = ["Xileon-exe", "squeek502"]
 license = "Unlicense"
@@ -14,5 +14,5 @@ capabilities = ["registries"]
 namespaces = ["appleskin"]
 
 [wasm]
-sha512 = "f7b428f27ecc9d492f8be45d22e16b72314d932220ebd06ac27013bc0de781b69286fe0b18c5575389e15efe0510ad30afd792e9ea5d64e1efb89fc7f7389604"
+sha512 = "467d58167723827b3523b76ace5c680f176c31a41f5ccdddfe935bbdcc0953675506f6dd53e71fb3949f504d234535116821639d80948161d44b7596ac581ac6"
 toolchain = "1.99.1 58cf8f9c35b355199727627d07ae34a4e2846d67"
